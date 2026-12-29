@@ -135,7 +135,7 @@ func _rebuild_model() -> void:
 
 	match tree_state:
 		TreeState.GROWN, TreeState.FALLING:
-			_current_model = MeshFactory.build_pine_tree(foliage, Color("#734521"), 1.0)
+			_current_model = MeshFactory.build_tree_by_tier(GameState.active_wood_tier, foliage)
 		TreeState.STUMP:
 			_current_model = MeshFactory.build_stump(Color("#734521"), Color("#e8c391"))
 		TreeState.SAPLING:

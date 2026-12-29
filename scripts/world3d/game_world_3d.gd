@@ -24,6 +24,11 @@ const BELT_Y: float = 0.86
 @onready var stock_label: Label = $HudLayer/TopBar/StockPill/StockLabel
 @onready var eco_label: Label = $HudLayer/TopBar/EcoPill/EcoLabel
 @onready var boost_label: Label = $HudLayer/TopBar/BoostPill/BoostLabel
+@onready var weather_pill: PanelContainer = $HudLayer/WeatherPill
+@onready var weather_label: Label = $HudLayer/WeatherPill/WeatherLabel
+@onready var branch_pill: PanelContainer = $HudLayer/TopBar/BranchPill
+@onready var branch_label: Label = $HudLayer/TopBar/BranchPill/BranchLabel
+@onready var rain_particles: CPUParticles3D = $RainParticles
 @onready var toast_panel: PanelContainer = $HudLayer/ToastPanel
 @onready var toast_label: Label = $HudLayer/ToastPanel/ToastLabel
 
@@ -51,6 +56,10 @@ var _tree_bars: Array[ProgressBar] = []
 var _spawned_workers: Dictionary = {&"lumberjack": 0, &"carrier": 0, &"forester": 0}
 var _active_tab: StringName = &""
 var _toast_tween: Tween = null
+var _weather_cooldown: float = 55.0
+var _world_env: Environment = null
+var _sun_light: DirectionalLight3D = null
+var _workers_root: Array[Node3D] = []
 
 
 func _ready() -> void:
@@ -62,6 +71,10 @@ func _ready() -> void:
 
 	_iso_camera_rig = island.get_node("IsoCamera") as Node3D
 	_camera = _iso_camera_rig.get_node("PitchPivot/Camera3D") as Camera3D
+	var env_node: WorldEnvironment = island.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if env_node:
+		_world_env = env_node.environment
+	_sun_light = island.get_node_or_null("SunLight") as DirectionalLight3D
 
 	_spawn_trees()
 	_spawn_machines()
@@ -105,6 +118,8 @@ func _ready() -> void:
 	EventBus.boiler_boost_changed.connect(func(_a: bool, _rem: float, _dur: float) -> void: _refresh_hud())
 	EventBus.worker_upgraded.connect(func(_id: StringName, _l: int) -> void: _sync_workers())
 	EventBus.orders_updated.connect(_refresh_hud)
+	EventBus.weather_changed.connect(_on_weather_changed)
+	EventBus.prestige_completed.connect(_on_prestige_completed)
 	EventBus.toast_requested.connect(_show_toast)
 	EventBus.floating_cash_3d_requested.connect(_spawn_floating_cash_3d)
 
@@ -198,7 +213,8 @@ func _spawn_dock() -> void:
 	_machine_bars[&"loading_dock"] = bar
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_tick_weather_scheduler(delta)
 	if not _camera:
 		return
 
@@ -386,8 +402,60 @@ func _sync_workers() -> void:
 					Vector3(-12.0, 0.08, 3.2)
 				]
 			w.call("setup", wid, _trees, patrol)
+			_workers_root.append(w)
 			current_count += 1
 		_spawned_workers[wid] = current_count
+
+
+func _tick_weather_scheduler(delta: float) -> void:
+	if GameState.active_weather != &"clear":
+		_refresh_weather_banner()
+		return
+	_weather_cooldown -= delta
+	if _weather_cooldown <= 0.0:
+		_weather_cooldown = randf_range(70.0, 105.0)
+		var next_ev: StringName = &"rain" if randf() < 0.55 else &"toy_fever"
+		GameState.set_weather(next_ev)
+
+
+func _on_weather_changed(event_id: StringName, _remaining: float) -> void:
+	rain_particles.emitting = event_id == &"rain"
+	if _world_env:
+		var target_sky: Color = Color(0.45, 0.72, 0.92, 1)
+		if event_id == &"rain":
+			target_sky = Color(0.28, 0.38, 0.5, 1)
+		elif event_id == &"toy_fever":
+			target_sky = Color(0.56, 0.76, 0.92, 1)
+		var t: Tween = create_tween()
+		t.tween_property(_world_env, "background_color", target_sky, 1.0)
+	if _sun_light:
+		var target_energy: float = 0.6 if event_id == &"rain" else (1.05 if event_id == &"toy_fever" else 0.92)
+		var tl: Tween = create_tween()
+		tl.tween_property(_sun_light, "light_energy", target_energy, 1.0)
+	_refresh_weather_banner()
+
+
+func _refresh_weather_banner() -> void:
+	if GameState.active_weather == &"clear":
+		weather_pill.visible = false
+		return
+	weather_pill.visible = true
+	if GameState.active_weather == &"rain":
+		weather_label.text = "Hujan Lebat (Pohon 2× cepat) • %.0fs" % GameState.weather_timer
+		weather_label.modulate = Color("#7dd3fc")
+	elif GameState.active_weather == &"toy_fever":
+		weather_label.text = "Demam Mainan (+50%% harga!) • %.0fs" % GameState.weather_timer
+		weather_label.modulate = Color("#facc15")
+
+
+func _on_prestige_completed(_new_count: int) -> void:
+	for w: Node3D in _workers_root:
+		if is_instance_valid(w):
+			w.queue_free()
+	_workers_root.clear()
+	_spawned_workers = {&"lumberjack": 0, &"carrier": 0, &"forester": 0}
+	_weather_cooldown = 55.0
+	_refresh_hud()
 
 
 func _refresh_hud() -> void:
@@ -421,6 +489,9 @@ func _refresh_hud() -> void:
 	briquette_quick_btn.disabled = bark_all < EconomyDB.BRIQUETTE_BARK_COST
 	var ready_orders: int = GameState.count_claimable_orders()
 	tab_orders.text = "Pesanan (%d)" % ready_orders if ready_orders > 0 else "Pesanan"
+	branch_pill.visible = GameState.prestige_count > 0
+	if GameState.prestige_count > 0:
+		branch_label.text = "Cabang #%d (+%d%%)" % [GameState.prestige_count + 1, int(GameState.prestige_count * EconomyDB.PRESTIGE_BONUS_PER_LEVEL * 100.0)]
 
 
 func _create_world_badge(initial_text: String) -> Label:

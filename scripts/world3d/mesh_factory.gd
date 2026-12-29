@@ -70,6 +70,26 @@ static func build_pine_tree(foliage_color: Color = Color("#2f7d32"), trunk_color
 	return root
 
 
+static func build_tree_by_tier(tier_id: StringName, foliage_color: Color) -> Node3D:
+	if tier_id == &"pine":
+		return build_pine_tree(foliage_color, Color("#734521"), 1.0)
+
+	var root: Node3D = Node3D.new()
+	if tier_id == &"oak":
+		# Sturdy broad low-poly Oak silhouette
+		root.add_child(make_cylinder(0.26, 0.36, 1.5, Color("#6e4421"), 8, Vector3(0, 0.75, 0)))
+		root.add_child(make_box(Vector3(2.2, 1.15, 2.2), foliage_color, Vector3(0, 2.0, 0)))
+		root.add_child(make_box(Vector3(1.65, 0.95, 1.65), foliage_color.lightened(0.08), Vector3(0.18, 2.75, -0.1)))
+		root.add_child(make_box(Vector3(1.05, 0.7, 1.05), foliage_color.lightened(0.15), Vector3(-0.22, 3.3, 0.14)))
+	else:
+		# Tall regal Teak tree with darker rich bark and wide canopy
+		root.add_child(make_cylinder(0.24, 0.34, 2.1, Color("#52321a"), 8, Vector3(0, 1.05, 0)))
+		root.add_child(make_cylinder(1.1, 1.45, 0.95, foliage_color, 7, Vector3(0, 2.45, 0)))
+		root.add_child(make_cylinder(0.75, 1.25, 0.9, foliage_color.lightened(0.08), 7, Vector3(0, 3.15, 0)))
+		root.add_child(make_cylinder(0.25, 0.85, 0.75, foliage_color.lightened(0.16), 7, Vector3(0, 3.78, 0)))
+	return root
+
+
 static func build_stump(trunk_color: Color = Color("#7a4b25"), inner_color: Color = Color("#e6be8a")) -> Node3D:
 	var root: Node3D = Node3D.new()
 	root.add_child(make_cylinder(0.32, 0.42, 0.42, trunk_color, 9, Vector3(0, 0.21, 0)))

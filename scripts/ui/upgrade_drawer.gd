@@ -41,6 +41,14 @@ func _ready() -> void:
 		if visible and current_mode == &"forest":
 			_rebuild()
 	)
+	EventBus.lifetime_earned_changed.connect(func(_v: int) -> void:
+		if visible and current_mode == &"forest":
+			_rebuild()
+	)
+	EventBus.reputation_changed.connect(func(_v: int) -> void:
+		if visible and current_mode == &"forest":
+			_rebuild()
+	)
 
 
 func open_mode(mode: StringName) -> void:
@@ -248,6 +256,42 @@ func _build_forest() -> void:
 		b.pressed.connect(func() -> void: GameState.sell_item(s_target, 1))
 		sv.add_child(b)
 	list_box.add_child(sell_card)
+
+	# Prestige / Factory Expansion Card
+	var p_card: PanelContainer = _make_card(Color("#facc15"))
+	p_card.custom_minimum_size = Vector2(228, 128)
+	var pv: VBoxContainer = VBoxContainer.new()
+	pv.add_theme_constant_override("separation", 5)
+	p_card.add_child(pv)
+
+	var pt: Label = Label.new()
+	pt.text = "Ekspansi Cabang #%d" % (GameState.prestige_count + 1)
+	pt.add_theme_font_size_override("font_size", 13)
+	pt.add_theme_color_override("font_color", Color("#facc15"))
+	pv.add_child(pt)
+
+	var bonus_pct: int = int(GameState.prestige_count * EconomyDB.PRESTIGE_BONUS_PER_LEVEL * 100.0)
+	var pi: Label = Label.new()
+	pi.text = "Bonus saat ini: +%d%%\nSyarat: $%d/%d • ★%d/%d" % [
+		bonus_pct,
+		GameState.lifetime_earned,
+		EconomyDB.PRESTIGE_MIN_LIFETIME,
+		GameState.reputation,
+		EconomyDB.PRESTIGE_MIN_REP
+	]
+	pi.add_theme_font_size_override("font_size", 10)
+	pi.add_theme_color_override("font_color", Color("#cbd5e1"))
+	pi.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pv.add_child(pi)
+
+	var pbtn: Button = Button.new()
+	pbtn.focus_mode = Control.FOCUS_NONE
+	pbtn.text = "Ekspansi (+50% permanen)"
+	pbtn.disabled = not GameState.can_prestige()
+	pbtn.add_theme_font_size_override("font_size", 11)
+	pbtn.pressed.connect(func() -> void: GameState.do_prestige())
+	pv.add_child(pbtn)
+	list_box.add_child(p_card)
 
 
 func _build_orders_placeholder() -> void:
