@@ -1,9 +1,17 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/world3d/tree_spot_3d.gd" id="1_tree3d"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_tree"]
 size = Vector3(2.2, 4.4, 2.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_chip"]
+albedo_color = Color(0.84, 0.62, 0.34, 1)
+roughness = 0.88
+
+[sub_resource type="BoxMesh" id="BoxMesh_chip"]
+material = SubResource("StandardMaterial3D_chip")
+size = Vector3(0.16, 0.16, 0.16)
 
 [node name="TreeSpot3D" type="Node3D"]
 script = ExtResource("1_tree3d")
@@ -16,3 +24,17 @@ input_ray_pickable = true
 [node name="CollisionShape3D" type="CollisionShape3D" parent="HitArea"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
 shape = SubResource("BoxShape3D_tree")
+
+[node name="ChipParticles" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, 0)
+emitting = false
+amount = 8
+lifetime = 0.45
+one_shot = true
+explosiveness = 0.9
+mesh = SubResource("BoxMesh_chip")
+direction = Vector3(0, 1, 0)
+spread = 65.0
+gravity = Vector3(0, -14, 0)
+initial_velocity_min = 2.6
+initial_velocity_max = 4.8

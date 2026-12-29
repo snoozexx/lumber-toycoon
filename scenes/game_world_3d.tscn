@@ -203,9 +203,9 @@ anchor_top = 0.5
 anchor_right = 1.0
 anchor_bottom = 0.5
 offset_left = -138.0
-offset_top = -68.0
+offset_top = -124.0
 offset_right = -14.0
-offset_bottom = 52.0
+offset_bottom = 112.0
 grow_horizontal = 0
 grow_vertical = 2
 theme_override_constants/separation = 8
@@ -221,6 +221,24 @@ layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 text = "Briket (0/3)"
+
+[node name="MuteBtn" type="Button" parent="HudLayer/SideActions"]
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Audio: ON"
+
+[node name="SaveBtn" type="Button" parent="HudLayer/SideActions"]
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Simpan"
+
+[node name="MenuBtn" type="Button" parent="HudLayer/SideActions"]
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Menu"
 
 [node name="ResetCamBtn" type="Button" parent="HudLayer/SideActions"]
 layout_mode = 2

@@ -12,6 +12,7 @@ const MeshFactory = preload("res://scripts/world3d/mesh_factory.gd")
 
 @onready var model_holder: Node3D = $ModelHolder
 @onready var hit_area: Area3D = $HitArea
+@onready var chip_particles: CPUParticles3D = $ChipParticles
 
 var tree_state: TreeState = TreeState.GROWN
 var chop_progress: float = 0.0
@@ -97,6 +98,8 @@ func chop_by_worker(amount: float) -> bool:
 func _add_chop(amount: float) -> void:
 	chop_progress += amount
 	_play_shake_tween()
+	chip_particles.restart()
+	chip_particles.emitting = true
 	EventBus.play_sfx.emit(&"chop")
 	if chop_progress >= 1.0:
 		_trigger_fall()

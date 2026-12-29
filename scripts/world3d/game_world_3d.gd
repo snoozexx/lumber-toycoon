@@ -43,6 +43,9 @@ const BELT_Y: float = 0.86
 @onready var tab_workers: Button = $HudLayer/BottomDock/HBox/WorkersBtn
 @onready var steam_quick_btn: Button = $HudLayer/SideActions/SteamBtn
 @onready var briquette_quick_btn: Button = $HudLayer/SideActions/BriquetteBtn
+@onready var mute_btn: Button = $HudLayer/SideActions/MuteBtn
+@onready var save_btn: Button = $HudLayer/SideActions/SaveBtn
+@onready var menu_btn: Button = $HudLayer/SideActions/MenuBtn
 @onready var reset_cam_btn: Button = $HudLayer/SideActions/ResetCamBtn
 
 var _camera: Camera3D = null
@@ -110,6 +113,22 @@ func _ready() -> void:
 			EventBus.toast_requested.emit("Butuh %d Kulit Kayu!" % EconomyDB.BRIQUETTE_BARK_COST, Color("#fbbf24"))
 	)
 	reset_cam_btn.pressed.connect(func() -> void: _iso_camera_rig.call("reset_view"))
+	mute_btn.pressed.connect(func() -> void:
+		AudioManager.toggle_mute()
+		_refresh_hud()
+		EventBus.play_sfx.emit(&"click")
+	)
+	save_btn.pressed.connect(func() -> void:
+		if SaveManager.save_game():
+			EventBus.toast_requested.emit("Progress tersimpan!", Color("#4ade80"))
+		else:
+			EventBus.toast_requested.emit("Gagal menyimpan progress", Color("#f87171"))
+	)
+	menu_btn.pressed.connect(func() -> void:
+		SaveManager.save_game()
+		SaveManager.set_auto_save_enabled(false)
+		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	)
 
 	EventBus.cash_changed.connect(func(_v: int) -> void: _refresh_hud())
 	EventBus.reputation_changed.connect(func(_v: int) -> void: _refresh_hud())
@@ -125,6 +144,16 @@ func _ready() -> void:
 
 	_update_eco_ratio()
 	_refresh_hud()
+	_show_offline_summary_if_any()
+
+
+func _show_offline_summary_if_any() -> void:
+	var summary: Dictionary = SaveManager.consume_offline_summary()
+	var off_cash: int = int(summary.get("cash", 0))
+	var off_sec: int = int(summary.get("seconds", 0))
+	if off_cash > 0 and off_sec >= 30:
+		var mins: int = maxi(1, int(round(float(off_sec) / 60.0)))
+		EventBus.toast_requested.emit("Selamat datang kembali! Offline %dm: +$%d" % [mins, off_cash], Color("#4ade80"))
 
 
 func _remove_preview_truck() -> void:
@@ -492,6 +521,7 @@ func _refresh_hud() -> void:
 	branch_pill.visible = GameState.prestige_count > 0
 	if GameState.prestige_count > 0:
 		branch_label.text = "Cabang #%d (+%d%%)" % [GameState.prestige_count + 1, int(GameState.prestige_count * EconomyDB.PRESTIGE_BONUS_PER_LEVEL * 100.0)]
+	mute_btn.text = "Audio: OFF" if GameState.muted else "Audio: ON"
 
 
 func _create_world_badge(initial_text: String) -> Label:
