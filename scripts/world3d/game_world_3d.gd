@@ -29,6 +29,7 @@ const BELT_Y: float = 0.86
 
 @onready var recipe_drawer: PanelContainer = $HudLayer/RecipeDrawer
 @onready var upgrade_drawer: PanelContainer = $HudLayer/UpgradeDrawer
+@onready var order_drawer: PanelContainer = $HudLayer/OrderBoardDrawer
 
 @onready var tab_forest: Button = $HudLayer/BottomDock/HBox/ForestBtn
 @onready var tab_machines: Button = $HudLayer/BottomDock/HBox/MachinesBtn
@@ -36,6 +37,7 @@ const BELT_Y: float = 0.86
 @onready var tab_orders: Button = $HudLayer/BottomDock/HBox/OrdersBtn
 @onready var tab_workers: Button = $HudLayer/BottomDock/HBox/WorkersBtn
 @onready var steam_quick_btn: Button = $HudLayer/SideActions/SteamBtn
+@onready var briquette_quick_btn: Button = $HudLayer/SideActions/BriquetteBtn
 @onready var reset_cam_btn: Button = $HudLayer/SideActions/ResetCamBtn
 
 var _camera: Camera3D = null
@@ -69,6 +71,7 @@ func _ready() -> void:
 	toast_panel.visible = false
 	recipe_drawer.visible = false
 	upgrade_drawer.visible = false
+	order_drawer.visible = false
 
 	tab_forest.pressed.connect(func() -> void: _toggle_tab(&"forest"))
 	tab_machines.pressed.connect(func() -> void: _toggle_tab(&"machines"))
@@ -77,9 +80,21 @@ func _ready() -> void:
 	tab_workers.pressed.connect(func() -> void: _toggle_tab(&"workers"))
 	recipe_drawer.connect("close_requested", _close_all_drawers)
 	upgrade_drawer.connect("close_requested", _close_all_drawers)
+	order_drawer.connect("close_requested", _close_all_drawers)
+	order_drawer.connect("order_claimed", func(reward_cash: int, reward_rep: int) -> void:
+		if _loading_dock:
+			EventBus.floating_cash_3d_requested.emit(_loading_dock.global_position + Vector3(0, 3.0, 0), "+$%d ★%d" % [reward_cash, reward_rep], Color("#4ade80"))
+		EventBus.toast_requested.emit("Kontrak selesai! +$%d & +★%d" % [reward_cash, reward_rep], Color("#4ade80"))
+	)
 	steam_quick_btn.pressed.connect(func() -> void:
 		if not GameState.activate_boiler_boost():
 			EventBus.toast_requested.emit("Butuh %d Kulit Kayu untuk Overdrive!" % EconomyDB.BOILER_BARK_COST, Color("#fbbf24"))
+	)
+	briquette_quick_btn.pressed.connect(func() -> void:
+		if GameState.press_briquette():
+			EventBus.toast_requested.emit("1 Briket Kayu siap dikirim!", Color("#fbbf24"))
+		else:
+			EventBus.toast_requested.emit("Butuh %d Kulit Kayu!" % EconomyDB.BRIQUETTE_BARK_COST, Color("#fbbf24"))
 	)
 	reset_cam_btn.pressed.connect(func() -> void: _iso_camera_rig.call("reset_view"))
 
@@ -89,6 +104,7 @@ func _ready() -> void:
 	EventBus.eco_status_changed.connect(func(_r: float, _cert: bool) -> void: _refresh_hud())
 	EventBus.boiler_boost_changed.connect(func(_a: bool, _rem: float, _dur: float) -> void: _refresh_hud())
 	EventBus.worker_upgraded.connect(func(_id: StringName, _l: int) -> void: _sync_workers())
+	EventBus.orders_updated.connect(_refresh_hud)
 	EventBus.toast_requested.connect(_show_toast)
 	EventBus.floating_cash_3d_requested.connect(_spawn_floating_cash_3d)
 
@@ -321,10 +337,17 @@ func _toggle_tab(tab_id: StringName) -> void:
 	EventBus.play_sfx.emit(&"click")
 	if tab_id == &"recipes":
 		upgrade_drawer.visible = false
+		order_drawer.visible = false
 		recipe_drawer.visible = true
 		recipe_drawer.call("refresh")
+	elif tab_id == &"orders":
+		recipe_drawer.visible = false
+		upgrade_drawer.visible = false
+		order_drawer.visible = true
+		order_drawer.call("refresh")
 	else:
 		recipe_drawer.visible = false
+		order_drawer.visible = false
 		upgrade_drawer.call("open_mode", tab_id)
 
 
@@ -332,6 +355,7 @@ func _close_all_drawers() -> void:
 	_active_tab = &""
 	recipe_drawer.visible = false
 	upgrade_drawer.visible = false
+	order_drawer.visible = false
 
 
 func _sync_workers() -> void:
@@ -392,6 +416,11 @@ func _refresh_hud() -> void:
 		var bark_cnt: int = GameState.get_item_count(&"bark")
 		steam_quick_btn.text = "Boiler (%d/3)" % bark_cnt
 		steam_quick_btn.disabled = bark_cnt < EconomyDB.BOILER_BARK_COST
+	var bark_all: int = GameState.get_item_count(&"bark")
+	briquette_quick_btn.text = "Briket (%d/3)" % bark_all
+	briquette_quick_btn.disabled = bark_all < EconomyDB.BRIQUETTE_BARK_COST
+	var ready_orders: int = GameState.count_claimable_orders()
+	tab_orders.text = "Pesanan (%d)" % ready_orders if ready_orders > 0 else "Pesanan"
 
 
 func _create_world_badge(initial_text: String) -> Label:

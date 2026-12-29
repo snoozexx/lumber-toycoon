@@ -48,8 +48,7 @@ func _build_dock_visuals() -> void:
 func _process(delta: float) -> void:
 	if is_dispatching:
 		return
-	var total_ready: int = _get_total_finished_products()
-	if total_ready <= 0:
+	if _get_total_surplus() <= 0:
 		auto_timer = 0.0
 		return
 
@@ -71,12 +70,12 @@ func _on_input_event(_camera: Node, event: InputEvent, _pos: Vector3, _normal: V
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			if not is_dispatching and _get_total_finished_products() > 0:
 				auto_timer = 0.0
-				_dispatch_truck()
+				_dispatch_truck(true)
 			get_viewport().set_input_as_handled()
 
 
 func get_progress_ratio() -> float:
-	if is_dispatching or _get_total_finished_products() <= 0:
+	if is_dispatching or _get_total_surplus() <= 0:
 		return 0.0
 	var truck_lvl: int = GameState.get_machine_level(&"truck")
 	var interval: float = EconomyDB.get_machine_process_time(&"truck", truck_lvl)
@@ -85,8 +84,11 @@ func get_progress_ratio() -> float:
 
 func get_status_text() -> String:
 	var total: int = _get_total_finished_products()
+	var surplus: int = _get_total_surplus()
 	if is_dispatching:
 		return "Mengirim..."
+	if total > 0 and surplus == 0:
+		return "Dock: %d (Tahan Kontrak)" % total
 	return "Dock: %d siap" % total
 
 
@@ -97,16 +99,29 @@ func _get_total_finished_products() -> int:
 	return total
 
 
-func _dispatch_truck() -> void:
+func _get_surplus_for_sale(item_id: StringName) -> int:
+	var have: int = GameState.get_item_count(item_id)
+	var reserved: int = GameState.get_reserved_count(item_id)
+	return maxi(0, have - reserved)
+
+
+func _get_total_surplus() -> int:
+	var total: int = 0
+	for pid: StringName in EconomyDB.RECIPE_ORDER:
+		total += _get_surplus_for_sale(pid)
+	return total
+
+
+func _dispatch_truck(force_all: bool = false) -> void:
 	var max_load: int = 3 + GameState.get_machine_level(&"truck")
 	var loaded_count: int = 0
 	var total_earned: int = 0
 	for pid: StringName in EconomyDB.RECIPE_ORDER:
 		if loaded_count >= max_load:
 			break
-		var have: int = GameState.get_item_count(pid)
-		if have > 0:
-			var take: int = mini(have, max_load - loaded_count)
+		var available: int = GameState.get_item_count(pid) if force_all else _get_surplus_for_sale(pid)
+		if available > 0:
+			var take: int = mini(available, max_load - loaded_count)
 			total_earned += GameState.sell_item(pid, take)
 			loaded_count += take
 

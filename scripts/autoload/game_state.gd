@@ -341,29 +341,59 @@ func do_prestige() -> bool:
 
 func _refill_orders() -> void:
 	while active_orders.size() < MAX_ACTIVE_ORDERS:
-		var make_rush: bool = active_orders.size() == 1
-		active_orders.append(_generate_order(make_rush))
+		var slot: int = active_orders.size()
+		var kind: StringName = &"standard"
+		if slot == 1:
+			kind = &"rush"
+		elif slot == 2:
+			kind = &"bulk"
+		active_orders.append(_generate_order(kind == &"rush", kind))
 
 
-func _generate_order(is_rush: bool) -> Dictionary:
+func get_reserved_count(item_id: StringName) -> int:
+	var reserved: int = 0
+	for order: Dictionary in active_orders:
+		if StringName(String(order.get("item_id", ""))) == item_id:
+			reserved += int(order.get("qty", 0))
+	return reserved
+
+
+func count_claimable_orders() -> int:
+	var ready_count: int = 0
+	for order: Dictionary in active_orders:
+		var item_id: StringName = StringName(String(order.get("item_id", "")))
+		var qty: int = int(order.get("qty", 1))
+		if get_item_count(item_id) >= qty:
+			ready_count += 1
+	return ready_count
+
+
+func _generate_order(is_rush: bool, kind: StringName = &"standard") -> Dictionary:
 	var candidates: Array[StringName] = []
-	for pid: StringName in EconomyDB.RECIPE_ORDER:
-		if EconomyDB.is_recipe_unlocked(pid, reputation, unlocked_zones):
-			candidates.append(pid)
+	if kind == &"bulk":
+		candidates.append(&"briquette")
+		candidates.append(&"mdf")
+		candidates.append(&"crate")
+	else:
+		for pid: StringName in EconomyDB.RECIPE_ORDER:
+			if EconomyDB.is_recipe_unlocked(pid, reputation, unlocked_zones):
+				candidates.append(pid)
 	if candidates.is_empty():
 		candidates.append(&"crate")
 
 	var pick: StringName = candidates[randi() % candidates.size()]
-	var qty: int = randi_range(2, 5)
+	var qty: int = randi_range(3, 6) if kind == &"bulk" else randi_range(2, 4)
 	var base_total: int = EconomyDB.get_item_base_price(pick) * qty
-	var reward_cash: int = maxi(10, int(round(float(base_total) * (EconomyDB.RUSH_ORDER_BONUS if is_rush else 1.15))))
+	var mult: float = EconomyDB.RUSH_ORDER_BONUS if is_rush else (1.25 if kind == &"bulk" else 1.15)
+	var reward_cash: int = maxi(12, int(round(float(base_total) * mult)))
 	var recipe: Dictionary = EconomyDB.get_recipe(pick)
-	var reward_rep: int = maxi(2, int(recipe.get("rep_reward", 2)) * qty)
+	var reward_rep: int = maxi(3, int(recipe.get("rep_reward", 2)) * qty)
 
 	var order: Dictionary = {
 		"id": next_order_id,
 		"item_id": pick,
 		"qty": qty,
+		"kind": String(kind),
 		"reward_cash": reward_cash,
 		"reward_rep": reward_rep,
 		"is_rush": is_rush,
@@ -390,7 +420,8 @@ func complete_order(index: int, world_pos: Vector2 = Vector2.ZERO) -> bool:
 	EventBus.order_completed.emit(order, reward_cash, reward_rep)
 	EventBus.play_sfx.emit(&"coin")
 
-	active_orders[index] = _generate_order(bool(order.get("is_rush", false)))
+	var kind: StringName = StringName(String(order.get("kind", "rush" if bool(order.get("is_rush", false)) else "standard")))
+	active_orders[index] = _generate_order(bool(order.get("is_rush", false)), kind)
 	EventBus.orders_updated.emit()
 	return true
 
