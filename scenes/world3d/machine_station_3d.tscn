@@ -1,0 +1,43 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/world3d/machine_station_3d.gd" id="1_mach3d"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_machine"]
+size = Vector3(2.8, 2.8, 2.6)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_steam"]
+albedo_color = Color(0.96, 0.97, 1, 0.78)
+roughness = 1.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_steam"]
+material = SubResource("StandardMaterial3D_steam")
+radius = 0.28
+height = 0.56
+radial_segments = 6
+rings = 4
+
+[node name="MachineStation3D" type="Node3D"]
+script = ExtResource("1_mach3d")
+
+[node name="ModelHolder" type="Node3D" parent="."]
+
+[node name="HitArea" type="Area3D" parent="."]
+input_ray_pickable = true
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HitArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
+shape = SubResource("BoxShape3D_machine")
+
+[node name="SteamParticles" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.62, 2.9, -0.35)
+emitting = false
+amount = 10
+lifetime = 1.4
+mesh = SubResource("SphereMesh_steam")
+direction = Vector3(0, 1, 0)
+spread = 18.0
+gravity = Vector3(0.4, 1.2, -0.2)
+initial_velocity_min = 0.9
+initial_velocity_max = 1.6
+scale_amount_min = 0.7
+scale_amount_max = 1.6

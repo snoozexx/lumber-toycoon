@@ -1,0 +1,158 @@
+extends Node3D
+
+## 3D Loading Dock with visible stacked cargo crates and animated flatbed delivery truck.
+
+const MeshFactory = preload("res://scripts/world3d/mesh_factory.gd")
+
+@export var road_z: float = 7.4
+
+@onready var dock_visuals: Node3D = $DockVisuals
+@onready var cargo_stack: Node3D = $CargoStack
+@onready var truck_holder: Node3D = $TruckHolder
+@onready var hit_area: Area3D = $HitArea
+
+var is_dispatching: bool = false
+var auto_timer: float = 0.0
+var _truck_node: Node3D = null
+var _last_visible_crates: int = -1
+
+
+func _ready() -> void:
+	hit_area.input_event.connect(_on_input_event)
+	_build_dock_visuals()
+	_refresh_cargo_stack()
+
+	_truck_node = MeshFactory.build_truck_model(Color("#2f7cf6"))
+	truck_holder.add_child(_truck_node)
+	# Align truck cleanly onto the asphalt road relative to LoadingDock's world position
+	truck_holder.global_position = Vector3(global_position.x, 0.08, road_z)
+
+	EventBus.inventory_changed.connect(func(_id: StringName, _c: int) -> void: _refresh_cargo_stack())
+	EventBus.active_recipe_changed.connect(func(_id: StringName) -> void: _refresh_cargo_stack())
+	EventBus.state_loaded.connect(_refresh_cargo_stack)
+
+
+func _build_dock_visuals() -> void:
+	# Elevated wooden/concrete dock platform
+	dock_visuals.add_child(MeshFactory.make_box(Vector3(4.2, 0.55, 2.3), Color("#9e9485"), Vector3(0, 0.275, 0), 0.88))
+	dock_visuals.add_child(MeshFactory.make_box(Vector3(4.35, 0.14, 2.45), Color("#c29258"), Vector3(0, 0.58, 0), 0.82))
+	# Green/yellow loading bumper strips facing road
+	dock_visuals.add_child(MeshFactory.make_box(Vector3(1.2, 0.22, 0.16), Color("#16a34a"), Vector3(-1.2, 0.4, 1.18), 0.7))
+	dock_visuals.add_child(MeshFactory.make_box(Vector3(1.2, 0.22, 0.16), Color("#16a34a"), Vector3(1.2, 0.4, 1.18), 0.7))
+	# Small awning roof posts on back corners
+	dock_visuals.add_child(MeshFactory.make_box(Vector3(0.18, 2.1, 0.18), Color("#475569"), Vector3(-1.9, 1.6, -0.95), 0.6, 0.35))
+	dock_visuals.add_child(MeshFactory.make_box(Vector3(0.18, 2.1, 0.18), Color("#475569"), Vector3(1.9, 1.6, -0.95), 0.6, 0.35))
+	dock_visuals.add_child(MeshFactory.make_box(Vector3(4.4, 0.18, 2.4), Color("#2563eb"), Vector3(0, 2.68, -0.1), 0.55, 0.15))
+
+
+func _process(delta: float) -> void:
+	if is_dispatching:
+		return
+	var total_ready: int = _get_total_finished_products()
+	if total_ready <= 0:
+		auto_timer = 0.0
+		return
+
+	var truck_lvl: int = GameState.get_machine_level(&"truck")
+	var base_interval: float = EconomyDB.get_machine_process_time(&"truck", truck_lvl)
+	var weather_info: Dictionary = EconomyDB.WEATHER_EVENTS.get(GameState.active_weather, {})
+	var weather_mult: float = float(weather_info.get("truck_mult", 1.0))
+	var interval: float = base_interval / maxf(0.4, weather_mult)
+
+	auto_timer += delta
+	if auto_timer >= interval:
+		auto_timer = 0.0
+		_dispatch_truck()
+
+
+func _on_input_event(_camera: Node, event: InputEvent, _pos: Vector3, _normal: Vector3, _shape_idx: int) -> void:
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			if not is_dispatching and _get_total_finished_products() > 0:
+				auto_timer = 0.0
+				_dispatch_truck()
+			get_viewport().set_input_as_handled()
+
+
+func get_progress_ratio() -> float:
+	if is_dispatching or _get_total_finished_products() <= 0:
+		return 0.0
+	var truck_lvl: int = GameState.get_machine_level(&"truck")
+	var interval: float = EconomyDB.get_machine_process_time(&"truck", truck_lvl)
+	return clampf(auto_timer / maxf(0.2, interval), 0.0, 1.0)
+
+
+func get_status_text() -> String:
+	var total: int = _get_total_finished_products()
+	if is_dispatching:
+		return "Mengirim..."
+	return "Dock: %d siap" % total
+
+
+func _get_total_finished_products() -> int:
+	var total: int = 0
+	for pid: StringName in EconomyDB.RECIPE_ORDER:
+		total += GameState.get_item_count(pid)
+	return total
+
+
+func _dispatch_truck() -> void:
+	var max_load: int = 3 + GameState.get_machine_level(&"truck")
+	var loaded_count: int = 0
+	var total_earned: int = 0
+	for pid: StringName in EconomyDB.RECIPE_ORDER:
+		if loaded_count >= max_load:
+			break
+		var have: int = GameState.get_item_count(pid)
+		if have > 0:
+			var take: int = mini(have, max_load - loaded_count)
+			total_earned += GameState.sell_item(pid, take)
+			loaded_count += take
+
+	if loaded_count <= 0:
+		return
+
+	EventBus.floating_cash_3d_requested.emit(global_position + Vector3(0, 2.8, 0), "+$%d" % total_earned, Color("#4ade80"))
+
+	is_dispatching = true
+	_refresh_cargo_stack()
+
+	var home_x: float = global_position.x
+	var tween: Tween = create_tween()
+	tween.tween_property(truck_holder, "global_position:x", home_x + 15.0, 1.15) \
+		.set_trans(Tween.TRANS_CUBIC) \
+		.set_ease(Tween.EASE_IN)
+	tween.tween_callback(func() -> void:
+		truck_holder.global_position = Vector3(-20.0, 0.08, road_z)
+	)
+	tween.tween_property(truck_holder, "global_position:x", home_x, 1.35) \
+		.set_trans(Tween.TRANS_CUBIC) \
+		.set_ease(Tween.EASE_OUT)
+	tween.tween_callback(func() -> void:
+		is_dispatching = false
+		_refresh_cargo_stack()
+	)
+
+
+func _refresh_cargo_stack() -> void:
+	var visible_count: int = mini(6, _get_total_finished_products())
+	if visible_count == _last_visible_crates:
+		return
+	_last_visible_crates = visible_count
+
+	for child in cargo_stack.get_children():
+		child.queue_free()
+
+	var offsets: Array[Vector3] = [
+		Vector3(-1.1, 0.65, -0.2),
+		Vector3(-0.3, 0.65, -0.2),
+		Vector3(0.5, 0.65, -0.2),
+		Vector3(-0.7, 1.32, -0.2),
+		Vector3(0.1, 1.32, -0.2),
+		Vector3(-0.3, 1.98, -0.2)
+	]
+	for i in range(visible_count):
+		var crate: Node3D = MeshFactory.build_item_model(GameState.active_recipe)
+		crate.position = offsets[i]
+		cargo_stack.add_child(crate)

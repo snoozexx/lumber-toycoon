@@ -1,0 +1,376 @@
+extends Node3D
+
+## Main playable 3D Isometric Lumber Toycoon scene (Fase 2B Milestone 1).
+## Reuses SawmillIsland geometry & IsoCamera, wires interactive 3D trees,
+## spinning 3D sawmill machines, traveling 3D wood items, LoadingDock3D truck,
+## and crisp world-projected status pills + Top Pill HUD.
+
+const TREE_SCENE: PackedScene = preload("res://scenes/world3d/tree_spot_3d.tscn")
+const MACHINE_SCENE: PackedScene = preload("res://scenes/world3d/machine_station_3d.tscn")
+const DOCK_SCENE: PackedScene = preload("res://scenes/world3d/loading_dock_3d.tscn")
+const WOOD_ITEM_SCENE: PackedScene = preload("res://scenes/world3d/wood_item_3d.tscn")
+
+const BELT_Y: float = 0.86
+
+@onready var island: Node3D = $SawmillIsland
+@onready var actors_root: Node3D = $Actors
+@onready var items_root: Node3D = $Items
+@onready var world_ui_layer: Control = $HudLayer/WorldUI
+@onready var fx_layer: Control = $HudLayer/FxLayer
+
+@onready var cash_label: Label = $HudLayer/TopBar/CashPill/CashLabel
+@onready var rep_label: Label = $HudLayer/TopBar/RepPill/RepLabel
+@onready var stock_label: Label = $HudLayer/TopBar/StockPill/StockLabel
+@onready var eco_label: Label = $HudLayer/TopBar/EcoPill/EcoLabel
+@onready var boost_label: Label = $HudLayer/TopBar/BoostPill/BoostLabel
+@onready var reset_btn: Button = $HudLayer/BottomHint/HBox/ResetBtn
+@onready var toast_panel: PanelContainer = $HudLayer/ToastPanel
+@onready var toast_label: Label = $HudLayer/ToastPanel/ToastLabel
+
+var _camera: Camera3D = null
+var _iso_camera_rig: Node3D = null
+var _trees: Array[Node3D] = []
+var _machines: Dictionary = {}
+var _loading_dock: Node3D = null
+var _machine_labels: Dictionary = {}
+var _machine_bars: Dictionary = {}
+var _tree_bars: Array[ProgressBar] = []
+var _toast_tween: Tween = null
+
+
+func _ready() -> void:
+	# Hide Fase 2A standalone overlay and preview truck inside SawmillIsland
+	var old_overlay: Node = island.get_node_or_null("Overlay")
+	if old_overlay is CanvasLayer:
+		(old_overlay as CanvasLayer).visible = false
+	_remove_preview_truck()
+
+	_iso_camera_rig = island.get_node("IsoCamera") as Node3D
+	_camera = _iso_camera_rig.get_node("PitchPivot/Camera3D") as Camera3D
+
+	_spawn_trees()
+	_spawn_machines()
+	_spawn_dock()
+
+	reset_btn.pressed.connect(func() -> void: _iso_camera_rig.call("reset_view"))
+	toast_panel.visible = false
+
+	EventBus.cash_changed.connect(func(_v: int) -> void: _refresh_hud())
+	EventBus.reputation_changed.connect(func(_v: int) -> void: _refresh_hud())
+	EventBus.inventory_changed.connect(func(_id: StringName, _c: int) -> void: _refresh_hud())
+	EventBus.eco_status_changed.connect(func(_r: float, _cert: bool) -> void: _refresh_hud())
+	EventBus.boiler_boost_changed.connect(func(_a: bool, _rem: float, _dur: float) -> void: _refresh_hud())
+	EventBus.toast_requested.connect(_show_toast)
+	EventBus.floating_cash_3d_requested.connect(_spawn_floating_cash_3d)
+
+	_update_eco_ratio()
+	_refresh_hud()
+
+
+func _remove_preview_truck() -> void:
+	var props: Node = island.get_node_or_null("Props")
+	if not props:
+		return
+	for child in props.get_children():
+		# Truck model in SawmillIsland has 21 child MeshInstance3Ds/Nodes on ROAD_Z
+		if child is Node3D and is_equal_approx((child as Node3D).position.z, 7.4):
+			child.queue_free()
+
+
+func _spawn_trees() -> void:
+	var slots: Array = island.get("TREE_SLOTS")
+	for slot in slots:
+		var tree: Node3D = TREE_SCENE.instantiate() as Node3D
+		actors_root.add_child(tree)
+		tree.global_position = slot
+		tree.connect("log_harvested", _on_log_harvested)
+		tree.connect("state_changed", _update_eco_ratio)
+		_trees.append(tree)
+
+		var bar: ProgressBar = _create_mini_bar(Color("#4ade80"), 46.0)
+		bar.visible = false
+		world_ui_layer.add_child(bar)
+		_tree_bars.append(bar)
+
+
+func _spawn_machines() -> void:
+	var pads: Dictionary = island.get("STATION_PADS")
+	var defs: Array = [
+		[&"debarker", "Debarker", Color("#d9772b")],
+		[&"sawmill", "Sawmill", Color("#3b82f6")],
+		[&"planer", "Planer", Color("#14b8a6")],
+		[&"workshop", "Workshop", Color("#f59e0b")],
+		[&"boiler", "Boiler", Color("#ef4444")],
+		[&"sawdust_press", "Press MDF", Color("#8b5cf6")]
+	]
+	for d in defs:
+		var mid: StringName = d[0]
+		var m_name: String = d[1]
+		var m_color: Color = d[2]
+		var machine: Node3D = MACHINE_SCENE.instantiate() as Node3D
+		machine.set("machine_id", mid)
+		machine.set("display_name", m_name)
+		actors_root.add_child(machine)
+		machine.global_position = pads[mid]
+
+		if mid == &"debarker":
+			machine.connect("output_ready", _on_debarker_output)
+			machine.connect("byproduct_ready", _on_debarker_byproduct)
+		elif mid == &"sawmill":
+			machine.connect("output_ready", _on_sawmill_output)
+			machine.connect("byproduct_ready", _on_sawmill_byproduct)
+		elif mid == &"planer":
+			machine.connect("output_ready", _on_planer_output)
+		elif mid == &"workshop":
+			machine.connect("output_ready", _on_workshop_output)
+		elif mid == &"sawdust_press":
+			machine.connect("output_ready", _on_mdf_output)
+
+		_machines[mid] = machine
+
+		var badge: Label = _create_world_badge(m_name)
+		world_ui_layer.add_child(badge)
+		_machine_labels[mid] = badge
+
+		var bar: ProgressBar = _create_mini_bar(m_color, 72.0)
+		world_ui_layer.add_child(bar)
+		_machine_bars[mid] = bar
+
+
+func _spawn_dock() -> void:
+	var pads: Dictionary = island.get("STATION_PADS")
+	_loading_dock = DOCK_SCENE.instantiate() as Node3D
+	_loading_dock.set("road_z", float(island.get("ROAD_Z")))
+	actors_root.add_child(_loading_dock)
+	_loading_dock.global_position = pads[&"loading_dock"]
+
+	var badge: Label = _create_world_badge("Loading Dock")
+	world_ui_layer.add_child(badge)
+	_machine_labels[&"loading_dock"] = badge
+
+	var bar: ProgressBar = _create_mini_bar(Color("#4ade80"), 78.0)
+	world_ui_layer.add_child(bar)
+	_machine_bars[&"loading_dock"] = bar
+
+
+func _process(_delta: float) -> void:
+	if not _camera:
+		return
+
+	# Project world-anchored status pills above machines & trees
+	for mid: StringName in _machines.keys():
+		var m: Node3D = _machines[mid]
+		var world_top: Vector3 = m.global_position + Vector3(0.0, 3.05 if mid == &"boiler" else 2.65, 0.0)
+		var screen_pos: Vector2 = _camera.unproject_position(world_top)
+		var badge: Label = _machine_labels[mid]
+		var bar: ProgressBar = _machine_bars[mid]
+		badge.text = String(m.call("get_status_text"))
+		badge.position = screen_pos - Vector2(badge.size.x * 0.5, 22.0)
+		bar.value = float(m.call("get_progress_ratio")) * 100.0
+		bar.visible = bar.value > 0.5
+		bar.position = screen_pos - Vector2(bar.size.x * 0.5, 2.0)
+
+	if _loading_dock:
+		var dock_top: Vector3 = _loading_dock.global_position + Vector3(0.0, 3.25, 0.0)
+		var dp: Vector2 = _camera.unproject_position(dock_top)
+		var d_badge: Label = _machine_labels[&"loading_dock"]
+		var d_bar: ProgressBar = _machine_bars[&"loading_dock"]
+		d_badge.text = String(_loading_dock.call("get_status_text"))
+		d_badge.position = dp - Vector2(d_badge.size.x * 0.5, 22.0)
+		d_bar.value = float(_loading_dock.call("get_progress_ratio")) * 100.0
+		d_bar.visible = d_bar.value > 0.5
+		d_bar.position = dp - Vector2(d_bar.size.x * 0.5, 2.0)
+
+	for i in range(_trees.size()):
+		var t: Node3D = _trees[i]
+		var bar: ProgressBar = _tree_bars[i]
+		var prog: float = float(t.call("get_overlay_progress"))
+		if prog >= 0.0:
+			var tp: Vector2 = _camera.unproject_position(t.global_position + Vector3(0.0, 3.3, 0.0))
+			bar.visible = true
+			bar.value = prog * 100.0
+			bar.position = tp - Vector2(bar.size.x * 0.5, 0.0)
+		else:
+			bar.visible = false
+
+
+func _get_wood_tint() -> Color:
+	var tier_info: Dictionary = EconomyDB.WOOD_TIERS.get(GameState.active_wood_tier, EconomyDB.WOOD_TIERS[&"pine"])
+	return tier_info.get("wood_tint", Color.WHITE)
+
+
+func _spawn_traveling_item(item_id: StringName, points: Array[Vector3], duration: float, on_arrived: Callable) -> void:
+	var item: Node3D = WOOD_ITEM_SCENE.instantiate() as Node3D
+	items_root.add_child(item)
+	item.call("setup", item_id, _get_wood_tint())
+	item.call("travel_along", points, duration, on_arrived)
+
+
+func _on_log_harvested(origin_pos: Vector3, _tier_id: StringName) -> void:
+	GameState.add_item(&"raw_log", 1)
+	var debarker: Node3D = _machines[&"debarker"]
+	var entry: Vector3 = Vector3(-5.2, BELT_Y, -0.2)
+	var dest: Vector3 = Vector3(debarker.global_position.x, BELT_Y, debarker.global_position.z)
+	_spawn_traveling_item(&"raw_log", [origin_pos, entry, dest], 0.95, func() -> void:
+		debarker.call("enqueue_item", &"raw_log", 1)
+	)
+
+
+func _on_debarker_output(source_pos: Vector3, item_id: StringName, _count: int) -> void:
+	var sawmill: Node3D = _machines[&"sawmill"]
+	var dest: Vector3 = Vector3(sawmill.global_position.x, BELT_Y, sawmill.global_position.z)
+	_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.72, func() -> void:
+		sawmill.call("enqueue_item", item_id, 1)
+	)
+
+
+func _on_debarker_byproduct(source_pos: Vector3, item_id: StringName, _count: int) -> void:
+	var boiler: Node3D = _machines[&"boiler"]
+	var dest: Vector3 = Vector3(boiler.global_position.x, BELT_Y, boiler.global_position.z)
+	_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.85, func() -> void:
+		boiler.call("enqueue_item", item_id, 1)
+	)
+
+
+func _on_sawmill_output(source_pos: Vector3, item_id: StringName, count: int) -> void:
+	var planer: Node3D = _machines[&"planer"]
+	var dest: Vector3 = Vector3(planer.global_position.x, BELT_Y, planer.global_position.z)
+	for i in range(count):
+		var timer: SceneTreeTimer = get_tree().create_timer(float(i) * 0.2)
+		timer.timeout.connect(func() -> void:
+			_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.72, func() -> void:
+				planer.call("enqueue_item", item_id, 1)
+			)
+		)
+
+
+func _on_sawmill_byproduct(source_pos: Vector3, item_id: StringName, _count: int) -> void:
+	var press: Node3D = _machines[&"sawdust_press"]
+	var dest: Vector3 = Vector3(press.global_position.x, BELT_Y, press.global_position.z)
+	_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.85, func() -> void:
+		press.call("enqueue_item", item_id, 1)
+	)
+
+
+func _on_planer_output(source_pos: Vector3, item_id: StringName, _count: int) -> void:
+	var ws: Node3D = _machines[&"workshop"]
+	var dest: Vector3 = Vector3(ws.global_position.x, BELT_Y, ws.global_position.z)
+	_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.72, func() -> void:
+		ws.call("enqueue_item", item_id, 1)
+	)
+
+
+func _on_mdf_output(source_pos: Vector3, item_id: StringName, _count: int) -> void:
+	var ws: Node3D = _machines[&"workshop"]
+	var corner: Vector3 = Vector3(ws.global_position.x, BELT_Y, source_pos.z)
+	var dest: Vector3 = Vector3(ws.global_position.x, BELT_Y, ws.global_position.z)
+	_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), corner, dest], 1.15, func() -> void:
+		ws.call("enqueue_item", item_id, 1)
+	)
+
+
+func _on_workshop_output(source_pos: Vector3, item_id: StringName, _count: int) -> void:
+	var dest: Vector3 = Vector3(_loading_dock.global_position.x, BELT_Y, _loading_dock.global_position.z)
+	_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.78, Callable())
+
+
+func _update_eco_ratio() -> void:
+	if _trees.is_empty():
+		return
+	var alive: int = 0
+	for tree: Node3D in _trees:
+		if bool(tree.call("is_alive_for_eco")):
+			alive += 1
+	GameState.update_eco_ratio(float(alive) / float(_trees.size()))
+
+
+func _refresh_hud() -> void:
+	cash_label.text = "$%d" % GameState.cash
+	rep_label.text = "★ %d" % GameState.reputation
+	stock_label.text = "Log %d • Kupas %d • Papan %d • Halus %d • Kulit %d • Serbuk %d • MDF %d" % [
+		GameState.get_item_count(&"raw_log"),
+		GameState.get_item_count(&"debarked_log"),
+		GameState.get_item_count(&"rough_plank"),
+		GameState.get_item_count(&"smooth_plank"),
+		GameState.get_item_count(&"bark"),
+		GameState.get_item_count(&"sawdust"),
+		GameState.get_item_count(&"mdf")
+	]
+	var eco_pct: int = int(round(GameState.eco_ratio * 100.0))
+	eco_label.text = "ECO %d%%" % eco_pct
+	eco_label.modulate = Color("#4ade80") if GameState.eco_certified else Color("#fbbf24")
+	if GameState.boiler_timer > 0.0:
+		boost_label.text = "STEAM %.0fs" % GameState.boiler_timer
+		boost_label.modulate = Color("#fb923c")
+	else:
+		boost_label.text = "Boiler Siap"
+		boost_label.modulate = Color(0.85, 0.85, 0.85, 0.9)
+
+
+func _create_world_badge(initial_text: String) -> Label:
+	var lbl: Label = Label.new()
+	lbl.text = initial_text
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_color_override("font_color", Color(1, 1, 1, 0.95))
+	lbl.add_theme_color_override("font_outline_color", Color(0.08, 0.09, 0.12, 0.9))
+	lbl.add_theme_constant_override("outline_size", 3)
+	return lbl
+
+
+func _create_mini_bar(fill_color: Color, bar_width: float) -> ProgressBar:
+	var bar: ProgressBar = ProgressBar.new()
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(bar_width, 7.0)
+	bar.size = Vector2(bar_width, 7.0)
+
+	var bg: StyleBoxFlat = StyleBoxFlat.new()
+	bg.bg_color = Color(0.1, 0.12, 0.15, 0.85)
+	bg.set_corner_radius_all(3)
+	var fill: StyleBoxFlat = StyleBoxFlat.new()
+	fill.bg_color = fill_color
+	fill.set_corner_radius_all(3)
+
+	bar.add_theme_stylebox_override("background", bg)
+	bar.add_theme_stylebox_override("fill", fill)
+	return bar
+
+
+func _spawn_floating_cash_3d(world_pos: Vector3, text: String, color: Color) -> void:
+	if not _camera:
+		return
+	var lbl: Label = Label.new()
+	lbl.text = text
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.modulate = color
+	lbl.add_theme_font_size_override("font_size", 22)
+	lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.08, 0.05, 0.9))
+	lbl.add_theme_constant_override("outline_size", 4)
+	var sp: Vector2 = _camera.unproject_position(world_pos)
+	lbl.position = sp - Vector2(24, 12)
+	fx_layer.add_child(lbl)
+
+	var tween: Tween = create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(lbl, "position:y", lbl.position.y - 52.0, 1.0) \
+		.set_trans(Tween.TRANS_CUBIC) \
+		.set_ease(Tween.EASE_OUT)
+	tween.tween_property(lbl, "modulate:a", 0.0, 1.0)
+	tween.chain().tween_callback(lbl.queue_free)
+
+
+func _show_toast(message: String, color: Color) -> void:
+	toast_label.text = message
+	toast_label.modulate = color
+	toast_panel.visible = true
+	toast_panel.modulate = Color(1, 1, 1, 0)
+
+	if _toast_tween and _toast_tween.is_running():
+		_toast_tween.kill()
+
+	_toast_tween = create_tween()
+	_toast_tween.tween_property(toast_panel, "modulate:a", 1.0, 0.16)
+	_toast_tween.tween_interval(2.0)
+	_toast_tween.tween_property(toast_panel, "modulate:a", 0.0, 0.35)
+	_toast_tween.tween_callback(func() -> void: toast_panel.visible = false)

@@ -245,3 +245,190 @@ static func build_pad_marker(size: Vector2, border_color: Color, fill_color: Col
 	root.add_child(make_box(Vector3(size.x, 0.04, size.y), border_color, Vector3(0, 0.02, 0), 0.78))
 	root.add_child(make_box(Vector3(size.x - 0.22, 0.05, size.y - 0.22), fill_color, Vector3(0, 0.025, 0), 0.85))
 	return root
+
+
+static func build_plank_mesh(wood_color: Color = Color("#d9a665"), size: Vector3 = Vector3(1.15, 0.16, 0.42)) -> Node3D:
+	var root: Node3D = Node3D.new()
+	root.add_child(make_box(size, wood_color, Vector3(0, size.y * 0.5, 0)))
+	var p2: MeshInstance3D = make_box(size * Vector3(0.96, 1.0, 0.96), wood_color.lightened(0.08), Vector3(0.0, size.y * 1.5, 0.02))
+	root.add_child(p2)
+	return root
+
+
+static func build_bark_mesh() -> Node3D:
+	var root: Node3D = Node3D.new()
+	var b1: MeshInstance3D = make_box(Vector3(0.55, 0.14, 0.36), Color("#6b3f20"), Vector3(0, 0.08, 0))
+	b1.rotation_degrees = Vector3(0, 18, 6)
+	var b2: MeshInstance3D = make_box(Vector3(0.45, 0.12, 0.3), Color("#543018"), Vector3(0.08, 0.19, -0.04))
+	b2.rotation_degrees = Vector3(5, -22, 0)
+	root.add_child(b1)
+	root.add_child(b2)
+	return root
+
+
+static func build_sawdust_mesh() -> Node3D:
+	var root: Node3D = Node3D.new()
+	root.add_child(make_cylinder(0.08, 0.46, 0.36, Color("#e8c37c"), 7, Vector3(0, 0.18, 0)))
+	return root
+
+
+static func build_mdf_mesh() -> Node3D:
+	var root: Node3D = Node3D.new()
+	root.add_child(make_box(Vector3(0.88, 0.18, 0.72), Color("#c29a6b"), Vector3(0, 0.09, 0)))
+	root.add_child(make_box(Vector3(0.76, 0.04, 0.6), Color("#d6b286"), Vector3(0, 0.19, 0)))
+	return root
+
+
+static func build_chair_3d(wood_color: Color = Color("#d79f5e")) -> Node3D:
+	var root: Node3D = Node3D.new()
+	root.add_child(make_box(Vector3(0.56, 0.09, 0.52), wood_color, Vector3(0, 0.36, 0)))
+	root.add_child(make_box(Vector3(0.56, 0.48, 0.09), wood_color.darkened(0.08), Vector3(0, 0.64, -0.22)))
+	for lx: float in [-0.22, 0.22]:
+		for lz: float in [-0.2, 0.2]:
+			root.add_child(make_box(Vector3(0.09, 0.36, 0.09), wood_color.darkened(0.18), Vector3(lx, 0.18, lz)))
+	return root
+
+
+static func build_toy_truck_3d() -> Node3D:
+	var root: Node3D = Node3D.new()
+	root.add_child(make_box(Vector3(0.55, 0.28, 0.42), Color("#e57350"), Vector3(-0.18, 0.24, 0)))
+	root.add_child(make_box(Vector3(0.32, 0.34, 0.4), Color("#f0c98e"), Vector3(0.24, 0.27, 0)))
+	for wx: float in [-0.28, 0.24]:
+		for wz: float in [-0.22, 0.22]:
+			var w: MeshInstance3D = make_cylinder(0.12, 0.12, 0.08, Color("#5c3a1e"), 8, Vector3(wx, 0.12, wz))
+			w.rotation_degrees = Vector3(90, 0, 0)
+			root.add_child(w)
+	return root
+
+
+static func build_item_model(item_id: StringName, wood_tint: Color = Color.WHITE) -> Node3D:
+	match item_id:
+		&"raw_log":
+			return build_log_mesh(Color("#734521"), Color("#e8c391"), 0.21, 1.1)
+		&"debarked_log":
+			return build_log_mesh(Color("#d8ac73").lerp(wood_tint, 0.25), Color("#f2d7b3"), 0.2, 1.1)
+		&"rough_plank":
+			return build_plank_mesh(Color("#bf894e").lerp(wood_tint, 0.2))
+		&"smooth_plank", &"plank_pack":
+			return build_plank_mesh(Color("#f0c98e").lerp(wood_tint, 0.2))
+		&"bark":
+			return build_bark_mesh()
+		&"sawdust":
+			return build_sawdust_mesh()
+		&"mdf":
+			return build_mdf_mesh()
+		&"briquette":
+			return build_crate_mesh(Color("#5c4030"), Color("#36241a"), 0.45)
+		&"chair":
+			return build_chair_3d()
+		&"toy_truck", &"toy_train":
+			return build_toy_truck_3d()
+		_:
+			return build_crate_mesh(Color("#e5b575"), Color("#8f5f2e"), 0.62)
+
+
+static func build_machine_model(machine_id: StringName) -> Dictionary:
+	var root: Node3D = Node3D.new()
+	var spinner: Node3D = null
+	var piston: Node3D = null
+
+	match machine_id:
+		&"debarker":
+			# Steel orange debarker arch over conveyor + spinning peeling drum
+			root.add_child(make_box(Vector3(2.3, 0.25, 2.1), Color("#595e66"), Vector3(0, 0.125, 0), 0.72, 0.2))
+			root.add_child(make_box(Vector3(1.9, 1.15, 0.42), Color("#d9772b"), Vector3(0, 0.82, -0.78), 0.55, 0.15))
+			root.add_child(make_box(Vector3(1.9, 1.15, 0.42), Color("#d9772b"), Vector3(0, 0.82, 0.78), 0.55, 0.15))
+			root.add_child(make_box(Vector3(2.05, 0.28, 2.0), Color("#3f4652"), Vector3(0, 1.5, 0), 0.6, 0.35))
+			root.add_child(make_box(Vector3(0.5, 0.25, 0.5), Color("#fbbf24"), Vector3(0.65, 1.72, 0.65), 0.4))
+			# Spinning drum roller
+			var drum_wrap: Node3D = Node3D.new()
+			drum_wrap.position = Vector3(0, 1.05, 0)
+			var drum: MeshInstance3D = make_cylinder(0.32, 0.32, 1.2, Color("#94a3b8"), 10, Vector3.ZERO, 0.4, 0.6)
+			drum.rotation_degrees = Vector3(90, 0, 0)
+			drum_wrap.add_child(drum)
+			drum_wrap.add_child(make_box(Vector3(0.72, 0.1, 1.12), Color("#f59e0b"), Vector3.ZERO, 0.5))
+			root.add_child(drum_wrap)
+			spinner = drum_wrap
+
+		&"sawmill":
+			# Blue industrial sawmill gantry + spinning circular saw blade
+			root.add_child(make_box(Vector3(2.35, 0.26, 2.15), Color("#595e66"), Vector3(0, 0.13, 0), 0.72, 0.2))
+			root.add_child(make_box(Vector3(1.95, 1.35, 0.4), Color("#2563eb"), Vector3(0, 0.92, -0.82), 0.5, 0.18))
+			root.add_child(make_box(Vector3(1.95, 1.35, 0.4), Color("#2563eb"), Vector3(0, 0.92, 0.82), 0.5, 0.18))
+			root.add_child(make_box(Vector3(2.15, 0.32, 2.1), Color("#1e3a8a"), Vector3(0, 1.7, 0), 0.55, 0.3))
+			# Saw blade
+			var saw_wrap: Node3D = Node3D.new()
+			saw_wrap.position = Vector3(0, 1.0, 0)
+			var blade: MeshInstance3D = make_cylinder(0.55, 0.55, 0.08, Color("#e2e8f0"), 12, Vector3.ZERO, 0.25, 0.85)
+			blade.rotation_degrees = Vector3(90, 0, 0)
+			saw_wrap.add_child(blade)
+			saw_wrap.add_child(make_box(Vector3(1.16, 0.12, 0.12), Color("#94a3b8"), Vector3.ZERO, 0.3, 0.8))
+			saw_wrap.add_child(make_box(Vector3(0.12, 1.16, 0.12), Color("#94a3b8"), Vector3.ZERO, 0.3, 0.8))
+			root.add_child(saw_wrap)
+			spinner = saw_wrap
+
+		&"planer":
+			# Teal smoothing planer machine with top rollers
+			root.add_child(make_box(Vector3(2.3, 0.24, 2.1), Color("#595e66"), Vector3(0, 0.12, 0), 0.72, 0.2))
+			root.add_child(make_box(Vector3(1.85, 1.05, 0.44), Color("#0d9488"), Vector3(0, 0.76, -0.78), 0.48, 0.15))
+			root.add_child(make_box(Vector3(1.85, 1.05, 0.44), Color("#0d9488"), Vector3(0, 0.76, 0.78), 0.48, 0.15))
+			root.add_child(make_box(Vector3(1.95, 0.34, 1.98), Color("#115e59"), Vector3(0, 1.42, 0), 0.52, 0.25))
+			var roller_wrap: Node3D = Node3D.new()
+			roller_wrap.position = Vector3(0, 0.96, 0)
+			var r1: MeshInstance3D = make_cylinder(0.24, 0.24, 1.18, Color("#cbd5e1"), 10, Vector3.ZERO, 0.35, 0.65)
+			r1.rotation_degrees = Vector3(90, 0, 0)
+			roller_wrap.add_child(r1)
+			roller_wrap.add_child(make_box(Vector3(0.56, 0.08, 1.14), Color("#2dd4bf"), Vector3.ZERO))
+			root.add_child(roller_wrap)
+			spinner = roller_wrap
+
+		&"workshop":
+			# Cozy gabled woodcraft workshop building
+			root.add_child(make_box(Vector3(2.7, 0.26, 2.35), Color("#6b5c4e"), Vector3(0, 0.13, 0), 0.9))
+			root.add_child(make_box(Vector3(2.5, 1.65, 2.15), Color("#d9a466"), Vector3(0, 1.08, 0), 0.82))
+			# Pitched roof
+			var roof: MeshInstance3D = make_prism(Vector3(2.9, 1.0, 2.55), Color("#b4532a"), Vector3(0, 2.4, 0), 0.8)
+			root.add_child(roof)
+			# Front warm doorway + side window
+			root.add_child(make_box(Vector3(0.85, 1.05, 0.08), Color("#6e4421"), Vector3(0, 0.78, 1.08)))
+			root.add_child(make_box(Vector3(0.62, 0.52, 0.08), Color("#fef08a"), Vector3(-0.78, 1.18, 1.08), 0.25))
+			root.add_child(make_box(Vector3(0.62, 0.52, 0.08), Color("#fef08a"), Vector3(0.78, 1.18, 1.08), 0.25))
+			# Small spinning gear emblem above roof door
+			var gear: Node3D = Node3D.new()
+			gear.position = Vector3(0, 1.62, 1.14)
+			gear.add_child(make_box(Vector3(0.45, 0.12, 0.08), Color("#f59e0b"), Vector3.ZERO, 0.4, 0.5))
+			gear.add_child(make_box(Vector3(0.12, 0.45, 0.08), Color("#f59e0b"), Vector3.ZERO, 0.4, 0.5))
+			root.add_child(gear)
+			spinner = gear
+
+		&"boiler":
+			# Red furnace boiler with tall smokestack & glowing firebox
+			root.add_child(make_box(Vector3(2.2, 0.26, 2.0), Color("#4f4d4b"), Vector3(0, 0.13, 0), 0.85))
+			root.add_child(make_box(Vector3(1.65, 1.4, 1.55), Color("#c2410c"), Vector3(-0.15, 0.96, 0), 0.65, 0.25))
+			root.add_child(make_box(Vector3(0.72, 0.58, 0.08), Color("#fb923c"), Vector3(-0.15, 0.72, 0.79), 0.3))
+			# Tall smokestack
+			root.add_child(make_cylinder(0.28, 0.34, 2.6, Color("#475569"), 10, Vector3(0.62, 1.55, -0.35), 0.6, 0.4))
+			root.add_child(make_cylinder(0.35, 0.35, 0.22, Color("#dc2626"), 10, Vector3(0.62, 2.72, -0.35), 0.5, 0.3))
+
+		&"sawdust_press":
+			# Purple hydraulic MDF press with animated vertical piston
+			root.add_child(make_box(Vector3(2.2, 0.26, 2.0), Color("#595e66"), Vector3(0, 0.13, 0), 0.72, 0.2))
+			root.add_child(make_box(Vector3(0.36, 1.75, 1.55), Color("#6d28d9"), Vector3(-0.82, 1.1, 0), 0.55, 0.25))
+			root.add_child(make_box(Vector3(0.36, 1.75, 1.55), Color("#6d28d9"), Vector3(0.82, 1.1, 0), 0.55, 0.25))
+			root.add_child(make_box(Vector3(2.05, 0.36, 1.7), Color("#4c1d95"), Vector3(0, 2.0, 0), 0.55, 0.3))
+			var press_head: Node3D = Node3D.new()
+			press_head.position = Vector3(0, 1.28, 0)
+			press_head.add_child(make_cylinder(0.16, 0.16, 0.75, Color("#cbd5e1"), 8, Vector3(0, 0.35, 0), 0.3, 0.7))
+			press_head.add_child(make_box(Vector3(1.15, 0.26, 1.15), Color("#a78bfa"), Vector3(0, 0, 0), 0.45, 0.3))
+			root.add_child(press_head)
+			piston = press_head
+
+		_:
+			root.add_child(build_crate_mesh(Color("#94a3b8"), Color("#475569"), 1.2))
+
+	return {
+		"root": root,
+		"spinner": spinner,
+		"piston": piston
+	}
+

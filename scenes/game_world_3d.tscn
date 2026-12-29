@@ -1,0 +1,179 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/world3d/game_world_3d.gd" id="1_gw3d"]
+[ext_resource type="PackedScene" path="res://scenes/world3d/sawmill_island.tscn" id="2_island"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pill"]
+bg_color = Color(0.11, 0.13, 0.17, 0.88)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.16)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn"]
+bg_color = Color(0.23, 0.51, 0.96, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+content_margin_left = 12.0
+content_margin_top = 5.0
+content_margin_right = 12.0
+content_margin_bottom = 5.0
+
+[node name="GameWorld3D" type="Node3D"]
+script = ExtResource("1_gw3d")
+
+[node name="SawmillIsland" parent="." instance=ExtResource("2_island")]
+
+[node name="Actors" type="Node3D" parent="."]
+
+[node name="Items" type="Node3D" parent="."]
+
+[node name="HudLayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="WorldUI" type="Control" parent="HudLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="FxLayer" type="Control" parent="HudLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TopBar" type="HBoxContainer" parent="HudLayer"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 14.0
+offset_top = 12.0
+offset_right = -14.0
+offset_bottom = 50.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="CashPill" type="PanelContainer" parent="HudLayer/TopBar"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_pill")
+
+[node name="CashLabel" type="Label" parent="HudLayer/TopBar/CashPill"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.29, 0.87, 0.5, 1)
+theme_override_font_sizes/font_size = 18
+text = "$0"
+
+[node name="RepPill" type="PanelContainer" parent="HudLayer/TopBar"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_pill")
+
+[node name="RepLabel" type="Label" parent="HudLayer/TopBar/RepPill"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.99, 0.82, 0.32, 1)
+theme_override_font_sizes/font_size = 14
+text = "★ 0"
+
+[node name="StockPill" type="PanelContainer" parent="HudLayer/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_pill")
+
+[node name="StockLabel" type="Label" parent="HudLayer/TopBar/StockPill"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.9, 0.82, 1)
+theme_override_font_sizes/font_size = 12
+text = "Log 0 • Kupas 0 • Papan 0 • Halus 0 • Kulit 0 • Serbuk 0 • MDF 0"
+horizontal_alignment = 1
+clip_text = true
+
+[node name="EcoPill" type="PanelContainer" parent="HudLayer/TopBar"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_pill")
+
+[node name="EcoLabel" type="Label" parent="HudLayer/TopBar/EcoPill"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.29, 0.87, 0.5, 1)
+theme_override_font_sizes/font_size = 12
+text = "ECO 100%"
+
+[node name="BoostPill" type="PanelContainer" parent="HudLayer/TopBar"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_pill")
+
+[node name="BoostLabel" type="Label" parent="HudLayer/TopBar/BoostPill"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.86, 0.86, 0.88, 0.95)
+theme_override_font_sizes/font_size = 12
+text = "Boiler Siap"
+
+[node name="ToastPanel" type="PanelContainer" parent="HudLayer"]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -200.0
+offset_top = 60.0
+offset_right = 200.0
+offset_bottom = 94.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_pill")
+
+[node name="ToastLabel" type="Label" parent="HudLayer/ToastPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "Notifikasi"
+horizontal_alignment = 1
+
+[node name="BottomHint" type="PanelContainer" parent="HudLayer"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -390.0
+offset_top = -52.0
+offset_right = 390.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_pill")
+
+[node name="HBox" type="HBoxContainer" parent="HudLayer/BottomHint"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="HintLabel" type="Label" parent="HudLayer/BottomHint/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.93, 0.97, 0.95)
+theme_override_font_sizes/font_size = 12
+text = "Klik/Tahan pohon untuk tebang  •  Klik mesin untuk Boost 2×  •  Klik Boiler (3 Kulit) untuk Overdrive  •  WASD/Drag Pan"
+
+[node name="ResetBtn" type="Button" parent="HudLayer/BottomHint/HBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 12
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+text = "Reset Kamera"
