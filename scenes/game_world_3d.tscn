@@ -1,10 +1,12 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/world3d/game_world_3d.gd" id="1_gw3d"]
 [ext_resource type="PackedScene" path="res://scenes/world3d/sawmill_island.tscn" id="2_island"]
+[ext_resource type="PackedScene" path="res://scenes/ui/recipe_drawer.tscn" id="3_recipe"]
+[ext_resource type="PackedScene" path="res://scenes/ui/upgrade_drawer.tscn" id="4_upgrade"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pill"]
-bg_color = Color(0.11, 0.13, 0.17, 0.88)
+bg_color = Color(0.11, 0.13, 0.17, 0.9)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
@@ -19,16 +21,32 @@ content_margin_top = 6.0
 content_margin_right = 14.0
 content_margin_bottom = 6.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn"]
-bg_color = Color(0.23, 0.51, 0.96, 1)
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dock"]
+bg_color = Color(0.1, 0.12, 0.16, 0.94)
+border_width_left = 1
+border_width_top = 2
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.36, 0.44, 0.56, 0.85)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tab_btn"]
+bg_color = Color(0.18, 0.22, 0.29, 1)
 corner_radius_top_left = 10
 corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
-content_margin_left = 12.0
-content_margin_top = 5.0
-content_margin_right = 12.0
-content_margin_bottom = 5.0
+content_margin_left = 18.0
+content_margin_top = 8.0
+content_margin_right = 18.0
+content_margin_bottom = 8.0
 
 [node name="GameWorld3D" type="Node3D"]
 script = ExtResource("1_gw3d")
@@ -125,14 +143,40 @@ theme_override_colors/font_color = Color(0.86, 0.86, 0.88, 0.95)
 theme_override_font_sizes/font_size = 12
 text = "Boiler Siap"
 
+[node name="SideActions" type="VBoxContainer" parent="HudLayer"]
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -134.0
+offset_top = -54.0
+offset_right = -14.0
+offset_bottom = 36.0
+grow_horizontal = 0
+grow_vertical = 2
+theme_override_constants/separation = 8
+
+[node name="SteamBtn" type="Button" parent="HudLayer/SideActions"]
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Boiler (0/3)"
+
+[node name="ResetCamBtn" type="Button" parent="HudLayer/SideActions"]
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Reset Kamera"
+
 [node name="ToastPanel" type="PanelContainer" parent="HudLayer"]
 visible = false
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -200.0
+offset_left = -210.0
 offset_top = 60.0
-offset_right = 200.0
+offset_right = 210.0
 offset_bottom = 94.0
 grow_horizontal = 2
 mouse_filter = 2
@@ -144,36 +188,82 @@ theme_override_font_sizes/font_size = 13
 text = "Notifikasi"
 horizontal_alignment = 1
 
-[node name="BottomHint" type="PanelContainer" parent="HudLayer"]
+[node name="RecipeDrawer" parent="HudLayer" instance=ExtResource("3_recipe")]
+visible = false
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -270.0
+offset_right = -24.0
+offset_bottom = -74.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="UpgradeDrawer" parent="HudLayer" instance=ExtResource("4_upgrade")]
+visible = false
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -270.0
+offset_right = -24.0
+offset_bottom = -74.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="BottomDock" type="PanelContainer" parent="HudLayer"]
 anchors_preset = 7
 anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -390.0
-offset_top = -52.0
-offset_right = 390.0
+offset_left = -310.0
+offset_top = -62.0
+offset_right = 310.0
 offset_bottom = -12.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_styles/panel = SubResource("StyleBoxFlat_pill")
+theme_override_styles/panel = SubResource("StyleBoxFlat_dock")
 
-[node name="HBox" type="HBoxContainer" parent="HudLayer/BottomHint"]
+[node name="HBox" type="HBoxContainer" parent="HudLayer/BottomDock"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 10
 alignment = 1
 
-[node name="HintLabel" type="Label" parent="HudLayer/BottomHint/HBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.9, 0.93, 0.97, 0.95)
-theme_override_font_sizes/font_size = 12
-text = "Klik/Tahan pohon untuk tebang  •  Klik mesin untuk Boost 2×  •  Klik Boiler (3 Kulit) untuk Overdrive  •  WASD/Drag Pan"
-
-[node name="ResetBtn" type="Button" parent="HudLayer/BottomHint/HBox"]
+[node name="ForestBtn" type="Button" parent="HudLayer/BottomDock/HBox"]
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 12
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
-text = "Reset Kamera"
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
+text = "Hutan"
+
+[node name="MachinesBtn" type="Button" parent="HudLayer/BottomDock/HBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
+text = "Mesin"
+
+[node name="RecipesBtn" type="Button" parent="HudLayer/BottomDock/HBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
+text = "Resep"
+
+[node name="OrdersBtn" type="Button" parent="HudLayer/BottomDock/HBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
+text = "Pesanan"
+
+[node name="WorkersBtn" type="Button" parent="HudLayer/BottomDock/HBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
+text = "Pekerja"

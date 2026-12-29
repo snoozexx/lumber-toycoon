@@ -176,6 +176,9 @@ func get_global_speed_multiplier() -> float:
 	var mult: float = 1.0
 	if boiler_timer > 0.0:
 		mult += EconomyDB.BOILER_BOOST_BONUS
+	var carrier_lvl: int = get_worker_level(&"carrier")
+	if carrier_lvl > 0:
+		mult += 0.12 * float(carrier_lvl)
 	return mult
 
 

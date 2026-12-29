@@ -9,6 +9,7 @@ const TREE_SCENE: PackedScene = preload("res://scenes/world3d/tree_spot_3d.tscn"
 const MACHINE_SCENE: PackedScene = preload("res://scenes/world3d/machine_station_3d.tscn")
 const DOCK_SCENE: PackedScene = preload("res://scenes/world3d/loading_dock_3d.tscn")
 const WOOD_ITEM_SCENE: PackedScene = preload("res://scenes/world3d/wood_item_3d.tscn")
+const WORKER_SCENE: PackedScene = preload("res://scenes/world3d/worker_3d.tscn")
 
 const BELT_Y: float = 0.86
 
@@ -23,9 +24,19 @@ const BELT_Y: float = 0.86
 @onready var stock_label: Label = $HudLayer/TopBar/StockPill/StockLabel
 @onready var eco_label: Label = $HudLayer/TopBar/EcoPill/EcoLabel
 @onready var boost_label: Label = $HudLayer/TopBar/BoostPill/BoostLabel
-@onready var reset_btn: Button = $HudLayer/BottomHint/HBox/ResetBtn
 @onready var toast_panel: PanelContainer = $HudLayer/ToastPanel
 @onready var toast_label: Label = $HudLayer/ToastPanel/ToastLabel
+
+@onready var recipe_drawer: PanelContainer = $HudLayer/RecipeDrawer
+@onready var upgrade_drawer: PanelContainer = $HudLayer/UpgradeDrawer
+
+@onready var tab_forest: Button = $HudLayer/BottomDock/HBox/ForestBtn
+@onready var tab_machines: Button = $HudLayer/BottomDock/HBox/MachinesBtn
+@onready var tab_recipes: Button = $HudLayer/BottomDock/HBox/RecipesBtn
+@onready var tab_orders: Button = $HudLayer/BottomDock/HBox/OrdersBtn
+@onready var tab_workers: Button = $HudLayer/BottomDock/HBox/WorkersBtn
+@onready var steam_quick_btn: Button = $HudLayer/SideActions/SteamBtn
+@onready var reset_cam_btn: Button = $HudLayer/SideActions/ResetCamBtn
 
 var _camera: Camera3D = null
 var _iso_camera_rig: Node3D = null
@@ -35,6 +46,8 @@ var _loading_dock: Node3D = null
 var _machine_labels: Dictionary = {}
 var _machine_bars: Dictionary = {}
 var _tree_bars: Array[ProgressBar] = []
+var _spawned_workers: Dictionary = {&"lumberjack": 0, &"carrier": 0, &"forester": 0}
+var _active_tab: StringName = &""
 var _toast_tween: Tween = null
 
 
@@ -51,15 +64,31 @@ func _ready() -> void:
 	_spawn_trees()
 	_spawn_machines()
 	_spawn_dock()
+	_sync_workers()
 
-	reset_btn.pressed.connect(func() -> void: _iso_camera_rig.call("reset_view"))
 	toast_panel.visible = false
+	recipe_drawer.visible = false
+	upgrade_drawer.visible = false
+
+	tab_forest.pressed.connect(func() -> void: _toggle_tab(&"forest"))
+	tab_machines.pressed.connect(func() -> void: _toggle_tab(&"machines"))
+	tab_recipes.pressed.connect(func() -> void: _toggle_tab(&"recipes"))
+	tab_orders.pressed.connect(func() -> void: _toggle_tab(&"orders"))
+	tab_workers.pressed.connect(func() -> void: _toggle_tab(&"workers"))
+	recipe_drawer.connect("close_requested", _close_all_drawers)
+	upgrade_drawer.connect("close_requested", _close_all_drawers)
+	steam_quick_btn.pressed.connect(func() -> void:
+		if not GameState.activate_boiler_boost():
+			EventBus.toast_requested.emit("Butuh %d Kulit Kayu untuk Overdrive!" % EconomyDB.BOILER_BARK_COST, Color("#fbbf24"))
+	)
+	reset_cam_btn.pressed.connect(func() -> void: _iso_camera_rig.call("reset_view"))
 
 	EventBus.cash_changed.connect(func(_v: int) -> void: _refresh_hud())
 	EventBus.reputation_changed.connect(func(_v: int) -> void: _refresh_hud())
 	EventBus.inventory_changed.connect(func(_id: StringName, _c: int) -> void: _refresh_hud())
 	EventBus.eco_status_changed.connect(func(_r: float, _cert: bool) -> void: _refresh_hud())
 	EventBus.boiler_boost_changed.connect(func(_a: bool, _rem: float, _dur: float) -> void: _refresh_hud())
+	EventBus.worker_upgraded.connect(func(_id: StringName, _l: int) -> void: _sync_workers())
 	EventBus.toast_requested.connect(_show_toast)
 	EventBus.floating_cash_3d_requested.connect(_spawn_floating_cash_3d)
 
@@ -284,6 +313,59 @@ func _update_eco_ratio() -> void:
 	GameState.update_eco_ratio(float(alive) / float(_trees.size()))
 
 
+func _toggle_tab(tab_id: StringName) -> void:
+	if _active_tab == tab_id:
+		_close_all_drawers()
+		return
+	_active_tab = tab_id
+	EventBus.play_sfx.emit(&"click")
+	if tab_id == &"recipes":
+		upgrade_drawer.visible = false
+		recipe_drawer.visible = true
+		recipe_drawer.call("refresh")
+	else:
+		recipe_drawer.visible = false
+		upgrade_drawer.call("open_mode", tab_id)
+
+
+func _close_all_drawers() -> void:
+	_active_tab = &""
+	recipe_drawer.visible = false
+	upgrade_drawer.visible = false
+
+
+func _sync_workers() -> void:
+	var spawn_caps: Dictionary = {&"lumberjack": 3, &"carrier": 2, &"forester": 2}
+	for wid: StringName in EconomyDB.WORKER_ORDER:
+		var target_count: int = mini(GameState.get_worker_level(wid), int(spawn_caps.get(wid, 2)))
+		var current_count: int = int(_spawned_workers.get(wid, 0))
+		while current_count < target_count:
+			var w: Node3D = WORKER_SCENE.instantiate() as Node3D
+			actors_root.add_child(w)
+			var patrol: Array[Vector3] = []
+			if wid == &"lumberjack":
+				w.global_position = Vector3(-9.5, 0.08, 1.5 + float(current_count) * 1.1)
+			elif wid == &"carrier":
+				w.global_position = Vector3(-4.2, 0.18, 2.2)
+				patrol = [
+					Vector3(-4.2, 0.18, 2.2),
+					Vector3(9.4, 0.18, 2.2),
+					Vector3(9.4, 0.18, -2.5),
+					Vector3(-4.2, 0.18, -2.5)
+				]
+			else:
+				w.global_position = Vector3(-11.0, 0.08, -2.0)
+				patrol = [
+					Vector3(-12.2, 0.08, -3.5),
+					Vector3(-8.2, 0.08, -3.8),
+					Vector3(-8.2, 0.08, 3.2),
+					Vector3(-12.0, 0.08, 3.2)
+				]
+			w.call("setup", wid, _trees, patrol)
+			current_count += 1
+		_spawned_workers[wid] = current_count
+
+
 func _refresh_hud() -> void:
 	cash_label.text = "$%d" % GameState.cash
 	rep_label.text = "★ %d" % GameState.reputation
@@ -302,9 +384,14 @@ func _refresh_hud() -> void:
 	if GameState.boiler_timer > 0.0:
 		boost_label.text = "STEAM %.0fs" % GameState.boiler_timer
 		boost_label.modulate = Color("#fb923c")
+		steam_quick_btn.text = "STEAM %.0fs" % GameState.boiler_timer
+		steam_quick_btn.disabled = true
 	else:
 		boost_label.text = "Boiler Siap"
 		boost_label.modulate = Color(0.85, 0.85, 0.85, 0.9)
+		var bark_cnt: int = GameState.get_item_count(&"bark")
+		steam_quick_btn.text = "Boiler (%d/3)" % bark_cnt
+		steam_quick_btn.disabled = bark_cnt < EconomyDB.BOILER_BARK_COST
 
 
 func _create_world_badge(initial_text: String) -> Label:

@@ -432,3 +432,65 @@ static func build_machine_model(machine_id: StringName) -> Dictionary:
 		"piston": piston
 	}
 
+
+static func build_worker_model(worker_id: StringName) -> Dictionary:
+	var root: Node3D = Node3D.new()
+	var axe_pivot: Node3D = null
+
+	if worker_id == &"carrier":
+		# Cute yellow low-poly Forklift 3D
+		root.add_child(make_box(Vector3(1.15, 0.45, 0.86), Color("#facc15"), Vector3(-0.08, 0.4, 0), 0.5, 0.15))
+		root.add_child(make_box(Vector3(0.45, 0.5, 0.84), Color("#ca8a04"), Vector3(-0.48, 0.52, 0), 0.6, 0.2))
+		# Safety cage
+		root.add_child(make_box(Vector3(0.08, 0.88, 0.08), Color("#1f2937"), Vector3(-0.36, 1.02, -0.34), 0.6, 0.5))
+		root.add_child(make_box(Vector3(0.08, 0.88, 0.08), Color("#1f2937"), Vector3(-0.36, 1.02, 0.34), 0.6, 0.5))
+		root.add_child(make_box(Vector3(0.08, 0.88, 0.08), Color("#1f2937"), Vector3(0.24, 1.02, -0.34), 0.6, 0.5))
+		root.add_child(make_box(Vector3(0.08, 0.88, 0.08), Color("#1f2937"), Vector3(0.24, 1.02, 0.34), 0.6, 0.5))
+		root.add_child(make_box(Vector3(0.76, 0.09, 0.8), Color("#1f2937"), Vector3(-0.06, 1.46, 0), 0.55, 0.45))
+		# Tiny driver head
+		root.add_child(make_cylinder(0.18, 0.18, 0.32, Color("#f2c6a0"), 8, Vector3(-0.08, 0.9, 0)))
+		root.add_child(make_cylinder(0.2, 0.2, 0.12, Color("#2563eb"), 8, Vector3(-0.08, 1.08, 0)))
+		# Front mast & forks + carried log/crate
+		root.add_child(make_box(Vector3(0.1, 1.15, 0.1), Color("#334155"), Vector3(0.56, 0.72, -0.26), 0.5, 0.5))
+		root.add_child(make_box(Vector3(0.1, 1.15, 0.1), Color("#334155"), Vector3(0.56, 0.72, 0.26), 0.5, 0.5))
+		root.add_child(make_box(Vector3(0.62, 0.07, 0.12), Color("#64748b"), Vector3(0.86, 0.28, -0.24), 0.4, 0.6))
+		root.add_child(make_box(Vector3(0.62, 0.07, 0.12), Color("#64748b"), Vector3(0.86, 0.28, 0.24), 0.4, 0.6))
+		var cargo: Node3D = build_crate_mesh(Color("#e5b575"), Color("#8f5f2e"), 0.42)
+		cargo.position = Vector3(0.86, 0.32, 0.0)
+		root.add_child(cargo)
+		# 4 wheels
+		for wx: float in [-0.36, 0.34]:
+			for wz: float in [-0.46, 0.46]:
+				var w: MeshInstance3D = make_cylinder(0.22, 0.22, 0.16, Color("#1f242b"), 8, Vector3(wx, 0.22, wz), 0.9)
+				w.rotation_degrees = Vector3(90, 0, 0)
+				root.add_child(w)
+		return {"root": root, "axe_pivot": null}
+
+	# Capsule-style low-poly human worker
+	var shirt_color: Color = Color("#dc2626") if worker_id == &"lumberjack" else Color("#16a34a")
+	var hat_color: Color = Color("#ea580c") if worker_id == &"lumberjack" else Color("#22c55e")
+
+	# Legs
+	root.add_child(make_box(Vector3(0.18, 0.36, 0.18), Color("#334155"), Vector3(-0.12, 0.18, 0)))
+	root.add_child(make_box(Vector3(0.18, 0.36, 0.18), Color("#334155"), Vector3(0.12, 0.18, 0)))
+	# Torso
+	root.add_child(make_box(Vector3(0.5, 0.56, 0.32), shirt_color, Vector3(0, 0.64, 0)))
+	# Head + hat
+	root.add_child(make_cylinder(0.22, 0.22, 0.38, Color("#f2c6a0"), 8, Vector3(0, 1.12, 0)))
+	root.add_child(make_cylinder(0.26, 0.28, 0.18, hat_color, 8, Vector3(0, 1.34, 0)))
+
+	if worker_id == &"lumberjack":
+		axe_pivot = Node3D.new()
+		axe_pivot.position = Vector3(0.32, 0.72, 0.0)
+		axe_pivot.add_child(make_box(Vector3(0.08, 0.72, 0.08), Color("#784920"), Vector3(0, 0.28, 0)))
+		axe_pivot.add_child(make_box(Vector3(0.28, 0.22, 0.09), Color("#cbd5e1"), Vector3(0.14, 0.58, 0), 0.3, 0.8))
+		root.add_child(axe_pivot)
+	elif worker_id == &"forester":
+		var sp: Node3D = build_sapling(Color("#86efac"))
+		sp.position = Vector3(0.36, 0.35, 0.0)
+		sp.scale = Vector3(0.45, 0.45, 0.45)
+		root.add_child(sp)
+
+	return {"root": root, "axe_pivot": axe_pivot}
+
+
