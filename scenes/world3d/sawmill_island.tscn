@@ -5,11 +5,11 @@
 
 [sub_resource type="Environment" id="Environment_day"]
 background_mode = 1
-background_color = Color(0.52, 0.78, 0.96, 1)
+background_color = Color(0.45, 0.72, 0.92, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.98, 0.95, 0.88, 1)
-ambient_light_energy = 0.72
-tonemap_mode = 0
+ambient_light_color = Color(0.95, 0.94, 0.9, 1)
+ambient_light_energy = 0.36
+tonemap_mode = 2
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pill"]
 bg_color = Color(0.11, 0.13, 0.17, 0.82)
@@ -46,11 +46,11 @@ environment = SubResource("Environment_day")
 
 [node name="SunLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.819152, -0.40558, 0.40558, 0, 0.707107, 0.707107, -0.573576, -0.579228, 0.579228, 0, 18, 0)
-light_color = Color(1, 0.96, 0.88, 1)
-light_energy = 1.1
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 0.92
 shadow_enabled = true
 directional_shadow_mode = 0
-directional_shadow_max_distance = 58.0
+directional_shadow_max_distance = 62.0
 
 [node name="IsoCamera" parent="." instance=ExtResource("2_cam")]
 
@@ -104,7 +104,7 @@ alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.88, 0.92, 0.96, 0.95)
 theme_override_font_sizes/font_size = 13
-text = "Pan: WASD / Arrow / Drag Kanan   •   Zoom: Scroll / + −"
+text = "Pan: Drag / Trackpad / WASD   •   Zoom: Scroll / Pinch / + −"
 
 [node name="ResetBtn" type="Button" parent="Overlay/HintPanel/HBox"]
 layout_mode = 2

@@ -3,13 +3,16 @@
 [ext_resource type="Script" path="res://scripts/world3d/iso_camera.gd" id="1_cam"]
 
 [node name="IsoCamera" type="Node3D"]
-transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, 0.5, 0, 0.8)
+transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, 0, 0, 0.2)
 script = ExtResource("1_cam")
 
-[node name="Camera3D" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.816497, 0.57735, 0, -0.57735, 0.816497, 0, 0, 38)
+[node name="PitchPivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.816497, 0.57735, 0, -0.57735, 0.816497, 0, 0, 0)
+
+[node name="Camera3D" type="Camera3D" parent="PitchPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 42)
 projection = 1
 current = true
-size = 19.5
+size = 26.5
 near = 0.5
 far = 160.0

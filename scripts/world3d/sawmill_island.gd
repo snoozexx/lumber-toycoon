@@ -48,27 +48,27 @@ func _ready() -> void:
 
 func _build_island_base() -> void:
 	# Floating diorama earth slab
-	terrain_root.add_child(MeshFactory.make_box(Vector3(34.0, 1.8, 23.0), Color("#7a5838"), Vector3(0.0, -1.1, 0.5), 0.95))
+	terrain_root.add_child(MeshFactory.make_box(Vector3(34.0, 1.8, 23.0), Color("#6e4f32"), Vector3(0.0, -1.1, 0.5), 0.95))
 	# Lighter subsoil rim band
-	terrain_root.add_child(MeshFactory.make_box(Vector3(34.3, 0.45, 23.3), Color("#946c46"), Vector3(0.0, -0.35, 0.5), 0.92))
-	# Bright meadow grass top
-	terrain_root.add_child(MeshFactory.make_box(Vector3(34.6, 0.25, 23.6), Color("#63a84a"), Vector3(0.0, -0.125, 0.5), 0.88))
+	terrain_root.add_child(MeshFactory.make_box(Vector3(34.3, 0.45, 23.3), Color("#87623f"), Vector3(0.0, -0.35, 0.5), 0.92))
+	# Bright meadow grass top (balanced for daylight ACES)
+	terrain_root.add_child(MeshFactory.make_box(Vector3(34.6, 0.25, 23.6), Color("#4e8d3b"), Vector3(0.0, -0.125, 0.5), 0.9))
 
 
 func _build_forest_and_slab() -> void:
 	# Richer moss grass pad for the logging camp (left)
-	terrain_root.add_child(MeshFactory.make_box(Vector3(11.2, 0.08, 12.2), Color("#4e8f3c"), Vector3(-10.2, 0.04, -0.2), 0.9))
+	terrain_root.add_child(MeshFactory.make_box(Vector3(11.2, 0.08, 12.2), Color("#3d752e"), Vector3(-10.2, 0.04, -0.2), 0.92))
 	# Dirt logging track from forest into factory
-	terrain_root.add_child(MeshFactory.make_box(Vector3(3.6, 0.06, 2.0), Color("#a88660"), Vector3(-5.0, 0.03, -0.2), 0.92))
+	terrain_root.add_child(MeshFactory.make_box(Vector3(3.6, 0.06, 2.0), Color("#947350"), Vector3(-5.0, 0.03, -0.2), 0.92))
 
 	# Factory warm concrete slab (center + right)
-	terrain_root.add_child(MeshFactory.make_box(Vector3(17.6, SLAB_TOP_Y, 12.0), Color("#cfc8bc"), Vector3(4.2, SLAB_TOP_Y * 0.5, -0.8), 0.88))
+	terrain_root.add_child(MeshFactory.make_box(Vector3(17.6, SLAB_TOP_Y, 12.0), Color("#a8a196"), Vector3(4.2, SLAB_TOP_Y * 0.5, -0.8), 0.9))
 	# Low concrete curb border
-	terrain_root.add_child(MeshFactory.make_box(Vector3(17.85, 0.08, 12.25), Color("#a9a296"), Vector3(4.2, 0.04, -0.8), 0.9))
+	terrain_root.add_child(MeshFactory.make_box(Vector3(17.85, 0.08, 12.25), Color("#878177"), Vector3(4.2, 0.04, -0.8), 0.92))
 
 	# Painted safety lane stripe along main conveyor row
-	terrain_root.add_child(MeshFactory.make_box(Vector3(15.2, 0.02, 0.14), Color("#e6b83e"), Vector3(4.1, SLAB_TOP_Y + 0.01, 1.35), 0.78))
-	terrain_root.add_child(MeshFactory.make_box(Vector3(15.2, 0.02, 0.14), Color("#e6b83e"), Vector3(4.1, SLAB_TOP_Y + 0.01, -1.75), 0.78))
+	terrain_root.add_child(MeshFactory.make_box(Vector3(15.2, 0.02, 0.14), Color("#d6a324"), Vector3(4.1, SLAB_TOP_Y + 0.01, 1.35), 0.8))
+	terrain_root.add_child(MeshFactory.make_box(Vector3(15.2, 0.02, 0.14), Color("#d6a324"), Vector3(4.1, SLAB_TOP_Y + 0.01, -1.75), 0.8))
 
 
 func _build_road() -> void:
