@@ -58,7 +58,7 @@ func save_to_cloud() -> void:
 		cloud_save_finished.emit(false, "Masih memproses permintaan cloud...")
 		return
 	if not is_configured():
-		cloud_save_finished.emit(false, "Aktif saat di-deploy di Vercel (atau set LUMBER_API_URL).")
+		cloud_save_finished.emit(false, "Backend belum dikonfigurasi (set LUMBER_API_URL atau deploy).")
 		return
 
 	var payload: Dictionary = {
@@ -82,7 +82,7 @@ func load_from_cloud() -> void:
 		cloud_load_finished.emit(false, "Masih memproses permintaan cloud...")
 		return
 	if not is_configured():
-		cloud_load_finished.emit(false, "Aktif saat di-deploy di Vercel (atau set LUMBER_API_URL).")
+		cloud_load_finished.emit(false, "Backend belum dikonfigurasi (set LUMBER_API_URL atau deploy).")
 		return
 
 	var headers: PackedStringArray = PackedStringArray([
@@ -101,7 +101,7 @@ func fetch_leaderboard() -> void:
 		leaderboard_loaded.emit(false, [], "Masih memproses permintaan cloud...")
 		return
 	if not is_configured():
-		leaderboard_loaded.emit(false, [], "Aktif saat di-deploy di Vercel (atau set LUMBER_API_URL).")
+		leaderboard_loaded.emit(false, [], "Backend belum dikonfigurasi (set LUMBER_API_URL atau deploy).")
 		return
 
 	_pending_action = &"leaderboard"

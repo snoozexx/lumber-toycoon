@@ -6,8 +6,13 @@
 *.translation
 .DS_Store
 
-# Environment secrets & Node serverless deps
+# Environment secrets & backend build/deps
 .env
 .env.*
 !.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/node_modules/
+backend/dist/
 node_modules/
