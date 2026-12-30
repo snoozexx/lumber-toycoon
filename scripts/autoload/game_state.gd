@@ -4,8 +4,9 @@ extends Node
 ## Tracks 4 currencies (Cash, Wood inventory, Gems, XP Level), boosts, era,
 ## stats, and delegates specialized logic to modular manager autoloads.
 
-const SAVE_VERSION: int = 2
+const SAVE_VERSION: int = 3
 const MAX_ACTIVE_ORDERS: int = 3
+const STARTER_MACHINES: Array[StringName] = [&"axe", &"truck"]
 
 var cash: int = 0
 var lifetime_earned: int = 0
@@ -111,7 +112,7 @@ func reset_state(keep_prestige: bool) -> void:
 
 	machine_levels.clear()
 	for machine_id: StringName in EconomyDB.MACHINE_ORDER:
-		machine_levels[machine_id] = 1
+		machine_levels[machine_id] = 1 if STARTER_MACHINES.has(machine_id) else 0
 
 	worker_levels.clear()
 	for worker_id: StringName in EconomyDB.WORKER_ORDER:
@@ -285,7 +286,18 @@ func _check_era_progression() -> void:
 
 
 func get_machine_level(machine_id: StringName) -> int:
-	return int(machine_levels.get(machine_id, 1))
+	return int(machine_levels.get(machine_id, 1 if STARTER_MACHINES.has(machine_id) else 0))
+
+
+func is_machine_built(machine_id: StringName) -> bool:
+	return get_machine_level(machine_id) >= 1
+
+
+func is_machine_unlockable(machine_id: StringName) -> bool:
+	var req: StringName = EconomyDB.get_machine_requirement(machine_id)
+	if req == &"":
+		return true
+	return is_machine_built(req)
 
 
 func get_worker_level(worker_id: StringName) -> int:
@@ -353,12 +365,21 @@ func upgrade_machine(machine_id: StringName) -> bool:
 	var max_lvl: int = int(info.get("max_level", 10))
 	if current >= max_lvl:
 		return false
+	if current <= 0 and not is_machine_unlockable(machine_id):
+		var req: StringName = EconomyDB.get_machine_requirement(machine_id)
+		var req_name: String = String(EconomyDB.MACHINES.get(req, {}).get("name", req))
+		EventBus.toast_requested.emit("Bangun %s terlebih dahulu!" % req_name, Color("#fbbf24"))
+		return false
 	var cost: int = EconomyDB.get_machine_upgrade_cost(machine_id, current)
 	if not try_spend(cost):
 		return false
 	var next_lvl: int = current + 1
 	machine_levels[machine_id] = next_lvl
-	add_xp(10 + next_lvl * 2)
+	if current <= 0:
+		add_xp(20)
+		EventBus.toast_requested.emit("%s berhasil dibangun!" % String(info.get("name", machine_id)), Color("#4ade80"))
+	else:
+		add_xp(10 + next_lvl * 2)
 	EventBus.machine_upgraded.emit(machine_id, next_lvl)
 	EventBus.play_sfx.emit(&"upgrade")
 	return true
@@ -409,6 +430,9 @@ func activate_speed_boost() -> bool:
 
 
 func activate_boiler_boost() -> bool:
+	if not is_machine_built(&"boiler"):
+		EventBus.toast_requested.emit("Bangun Steam Boiler terlebih dahulu!", Color("#fbbf24"))
+		return false
 	if not consume_items({&"bark": EconomyDB.BOILER_BARK_COST}):
 		return false
 	boiler_duration = EconomyDB.get_boiler_duration(get_machine_level(&"boiler"))
@@ -429,6 +453,9 @@ func press_briquette() -> bool:
 
 
 func press_mdf() -> bool:
+	if not is_machine_built(&"sawdust_press"):
+		EventBus.toast_requested.emit("Bangun Press MDF terlebih dahulu!", Color("#fbbf24"))
+		return false
 	if not consume_items({&"sawdust": EconomyDB.MDF_SAWDUST_COST}):
 		return false
 	add_item(&"mdf", 1)
@@ -658,7 +685,8 @@ func from_dict(data: Dictionary) -> void:
 
 	var mach_in: Dictionary = data.get("machine_levels", {})
 	for machine_id: StringName in EconomyDB.MACHINE_ORDER:
-		machine_levels[machine_id] = maxi(1, int(mach_in.get(String(machine_id), 1)))
+		var default_lvl: int = 1 if STARTER_MACHINES.has(machine_id) else 0
+		machine_levels[machine_id] = maxi(default_lvl, int(mach_in.get(String(machine_id), default_lvl)))
 
 	var work_in: Dictionary = data.get("worker_levels", {})
 	for worker_id: StringName in EconomyDB.WORKER_ORDER:

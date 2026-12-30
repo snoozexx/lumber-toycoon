@@ -13,17 +13,27 @@ func _process(delta: float) -> void:
 
 func generate_order(is_rush: bool, kind: StringName = &"standard") -> Dictionary:
 	var candidates: Array[StringName] = []
-	if kind == &"bulk":
-		candidates.append(&"briquette")
-		candidates.append(&"mdf")
-		candidates.append(&"crate")
+	if GameState.is_machine_built(&"workshop"):
+		if kind == &"bulk":
+			if GameState.is_machine_built(&"boiler"):
+				candidates.append(&"briquette")
+			if GameState.is_machine_built(&"sawdust_press"):
+				candidates.append(&"mdf")
+			candidates.append(&"crate")
+		else:
+			for pid: StringName in EconomyDB.RECIPE_ORDER:
+				if EconomyDB.is_recipe_unlocked(pid, GameState.reputation, GameState.unlocked_zones):
+					candidates.append(pid)
+	elif GameState.is_machine_built(&"planer"):
+		candidates.append(&"smooth_plank")
+	elif GameState.is_machine_built(&"sawmill"):
+		candidates.append(&"rough_plank")
+	elif GameState.is_machine_built(&"debarker"):
+		candidates.append(&"debarked_log")
 	else:
-		# Prioritize active recipe + unlocked recipes so orders never demand obsolete items
-		for pid: StringName in EconomyDB.RECIPE_ORDER:
-			if EconomyDB.is_recipe_unlocked(pid, GameState.reputation, GameState.unlocked_zones):
-				candidates.append(pid)
+		candidates.append(&"raw_log")
 	if candidates.is_empty():
-		candidates.append(&"crate")
+		candidates.append(&"raw_log")
 
 	var pick: StringName = candidates[randi() % candidates.size()]
 	var max_safe_qty: int = maxi(2, int(floor(float(ProductionManager.get_warehouse_capacity()) * 0.6)))

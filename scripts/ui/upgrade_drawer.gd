@@ -222,6 +222,8 @@ func _build_managers() -> void:
 		var perk: String = "Speed +%d%% / lv (+%d%%)" % [per_pct, per_pct * lvl]
 		if mid == &"logistics":
 			perk += "\nLv.3: Auto-Kirim Pesanan!"
+		elif mid != &"forest" and not GameState.is_machine_built(mid):
+			perk += "\n(Mesin belum dibangun)"
 		bonus_lbl.text = perk
 		bonus_lbl.add_theme_font_size_override("font_size", 10)
 		bonus_lbl.add_theme_color_override("font_color", Color("#5c4430"))
@@ -443,14 +445,14 @@ func _build_machines() -> void:
 		nl.add_theme_color_override("font_color", Color("#2b1e14"))
 		vb.add_child(nl)
 		var ll: Label = Label.new()
-		ll.text = "Level %d" % lvl
+		ll.text = "Belum Dibangun" if lvl <= 0 else "Level %d" % lvl
 		ll.add_theme_font_size_override("font_size", 11)
-		ll.add_theme_color_override("font_color", Color("#9a3412"))
+		ll.add_theme_color_override("font_color", Color("#64748b") if lvl <= 0 else Color("#9a3412"))
 		ll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		vb.add_child(ll)
 		var btn: Button = Button.new()
-		btn.text = "Detail / Upgrade"
-		UiTheme.style_button(btn, Color("#eab308"), Color("#1f2937"))
+		btn.text = "Bangun" if lvl <= 0 else "Detail / Upgrade"
+		UiTheme.style_button(btn, Color("#16a34a") if lvl <= 0 else Color("#eab308"), Color.WHITE if lvl <= 0 else Color("#1f2937"))
 		var target: StringName = mid
 		btn.pressed.connect(func() -> void: machine_upgrade_requested.emit(target))
 		vb.add_child(btn)

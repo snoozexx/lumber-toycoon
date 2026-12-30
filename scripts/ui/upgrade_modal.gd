@@ -94,26 +94,35 @@ func _refresh() -> void:
 	if info.is_empty():
 		return
 	var lvl: int = GameState.get_machine_level(_machine_id)
+	var is_unbuilt: bool = lvl <= 0
+	var unlockable: bool = GameState.is_machine_unlockable(_machine_id)
+	var req_id: StringName = EconomyDB.get_machine_requirement(_machine_id)
+	var req_name: String = String(EconomyDB.MACHINES.get(req_id, {}).get("name", req_id))
 	var max_lvl: int = int(info.get("max_level", 10))
 	var is_max: bool = lvl >= max_lvl
 	var cost: int = EconomyDB.get_machine_upgrade_cost(_machine_id, lvl)
+	var m_name: String = String(info.get("name", _machine_id))
 
-	title_label.text = "%s Upgrade" % String(info.get("name", _machine_id))
+	title_label.text = ("Bangun %s" % m_name) if is_unbuilt else ("%s Upgrade" % m_name)
 	var badge_bg: StyleBoxFlat = StyleBoxFlat.new()
 	badge_bg.bg_color = MACHINE_COLORS.get(_machine_id, Color("#3b82f6"))
+	if is_unbuilt:
+		badge_bg.bg_color = badge_bg.bg_color.darkened(0.18)
 	badge_bg.set_corner_radius_all(14)
 	badge_bg.border_color = badge_bg.bg_color.darkened(0.28)
 	badge_bg.border_width_bottom = 4
 	icon_badge.add_theme_stylebox_override("panel", badge_bg)
 	icon_label.text = String(MACHINE_TAGS.get(_machine_id, "MCH"))
 
-	if is_max:
+	if is_unbuilt:
+		level_label.text = "Belum Dibangun  (Lv.0 → 1)"
+	elif is_max:
 		level_label.text = "Level %d (MAX)" % lvl
 	else:
 		level_label.text = "Level %d  →  %d" % [lvl, lvl + 1]
 
 	if _machine_id == &"boiler":
-		var d_now: float = EconomyDB.get_boiler_duration(lvl)
+		var d_now: float = 0.0 if is_unbuilt else EconomyDB.get_boiler_duration(lvl)
 		if is_max:
 			speed_label.text = "Durasi Steam: %.0f detik" % d_now
 		else:
@@ -132,7 +141,7 @@ func _refresh() -> void:
 			buffer_label.text = "Muatan Truk: %d unit" % cap_now if is_max else "Muatan Truk: %d  →  %d unit" % [cap_now, cap_now + 1]
 		else:
 			var buf_now: int = EconomyDB.get_machine_buffer_capacity(_machine_id, lvl)
-			if buf_now <= 0:
+			if _machine_id == &"axe":
 				buffer_label.text = "Tipe: Peralatan Manual"
 			elif is_max:
 				buffer_label.text = "Buffer: %d unit" % buf_now
@@ -140,7 +149,14 @@ func _refresh() -> void:
 				buffer_label.text = "Buffer: %d  →  %d unit" % [buf_now, EconomyDB.get_machine_buffer_capacity(_machine_id, lvl + 1)]
 
 	var st: StringName = ProductionManager.get_machine_status(_machine_id)
-	if _machine_id == &"boiler":
+	if is_unbuilt:
+		if unlockable:
+			status_label.text = "Status: Siap Dibangun di Lahan Konstruksi!"
+			status_label.add_theme_color_override("font_color", Color("#15803d"))
+		else:
+			status_label.text = "Status: Terkunci — Bangun %s dahulu" % req_name
+			status_label.add_theme_color_override("font_color", Color("#b45309"))
+	elif _machine_id == &"boiler":
 		if GameState.boiler_timer > 0.0:
 			status_label.text = "Status: Steam Overdrive Aktif (%.0fs)" % GameState.boiler_timer
 			status_label.add_theme_color_override("font_color", Color("#ea580c"))
@@ -157,7 +173,9 @@ func _refresh() -> void:
 		status_label.text = "Status: Berjalan Normal"
 		status_label.add_theme_color_override("font_color", Color("#15803d"))
 
-	if _machine_id == &"boiler":
+	if is_unbuilt:
+		boost_btn.visible = false
+	elif _machine_id == &"boiler":
 		boost_btn.visible = true
 		if GameState.boiler_timer > 0.0:
 			boost_btn.text = "Aktif (%.0fs)" % GameState.boiler_timer
@@ -174,13 +192,23 @@ func _refresh() -> void:
 		boost_btn.text = "Boost 2× (3s)"
 		UiTheme.style_button(boost_btn, Color("#0284c7"))
 
-	if is_max:
+	if is_unbuilt:
+		if not unlockable:
+			upgrade_btn.text = "Bangun %s dulu" % req_name.split(" ")[0]
+			upgrade_btn.disabled = true
+			UiTheme.style_button(upgrade_btn, Color("#94a3b8"))
+		else:
+			upgrade_btn.text = "$%d   Bangun Mesin" % cost
+			upgrade_btn.disabled = GameState.cash < cost
+			UiTheme.style_button(upgrade_btn, Color("#16a34a"))
+	elif is_max:
 		upgrade_btn.text = "LEVEL MAX"
 		upgrade_btn.disabled = true
+		UiTheme.style_button(upgrade_btn, Color("#eab308"), Color("#1f2937"))
 	else:
 		upgrade_btn.text = "$%d   Upgrade" % cost
 		upgrade_btn.disabled = GameState.cash < cost
-	UiTheme.style_button(upgrade_btn, Color("#eab308"), Color("#1f2937"))
+		UiTheme.style_button(upgrade_btn, Color("#eab308"), Color("#1f2937"))
 
 
 func _on_upgrade_pressed() -> void:

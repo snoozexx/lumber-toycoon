@@ -317,7 +317,15 @@ func _process(delta: float) -> void:
 		var bar: ProgressBar = _machine_bars[mid]
 		badge.text = String(m.call("get_status_text"))
 		var st: StringName = ProductionManager.get_machine_status(mid)
-		if mid == &"boiler":
+		if not GameState.is_machine_built(mid):
+			var unlock_cost: int = EconomyDB.get_machine_unlock_cost(mid)
+			if not GameState.is_machine_unlockable(mid):
+				badge.modulate = Color("#cbd5e1")
+			elif GameState.cash >= unlock_cost:
+				badge.modulate = Color("#86efac")
+			else:
+				badge.modulate = Color("#fde68a")
+		elif mid == &"boiler":
 			badge.modulate = Color("#fed7aa") if GameState.boiler_timer > 0.0 else Color.WHITE
 		elif st == ProductionManager.STATUS_WAREHOUSE_FULL:
 			badge.modulate = Color("#fca5a5")
@@ -373,6 +381,10 @@ func _spawn_traveling_item(item_id: StringName, points: Array[Vector3], duration
 
 func _on_log_harvested(origin_pos: Vector3, _tier_id: StringName) -> void:
 	GameState.add_item(&"raw_log", 1)
+	if not GameState.is_machine_built(&"debarker"):
+		var dock_dest: Vector3 = Vector3(_loading_dock.global_position.x, BELT_Y, _loading_dock.global_position.z)
+		_spawn_traveling_item(&"raw_log", [origin_pos, dock_dest], 1.15, Callable())
+		return
 	var debarker: Node3D = _machines[&"debarker"]
 	var entry: Vector3 = Vector3(-5.2, BELT_Y, -0.2)
 	var dest: Vector3 = Vector3(debarker.global_position.x, BELT_Y, debarker.global_position.z)
@@ -382,6 +394,10 @@ func _on_log_harvested(origin_pos: Vector3, _tier_id: StringName) -> void:
 
 
 func _on_debarker_output(source_pos: Vector3, item_id: StringName, _count: int) -> void:
+	if not GameState.is_machine_built(&"sawmill"):
+		var dock_dest: Vector3 = Vector3(_loading_dock.global_position.x, BELT_Y, _loading_dock.global_position.z)
+		_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dock_dest], 1.0, Callable())
+		return
 	var sawmill: Node3D = _machines[&"sawmill"]
 	var dest: Vector3 = Vector3(sawmill.global_position.x, BELT_Y, sawmill.global_position.z)
 	_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.72, func() -> void:
@@ -390,6 +406,8 @@ func _on_debarker_output(source_pos: Vector3, item_id: StringName, _count: int) 
 
 
 func _on_debarker_byproduct(source_pos: Vector3, item_id: StringName, _count: int) -> void:
+	if not GameState.is_machine_built(&"boiler"):
+		return
 	var boiler: Node3D = _machines[&"boiler"]
 	var dest: Vector3 = Vector3(boiler.global_position.x, BELT_Y, boiler.global_position.z)
 	_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.85, func() -> void:
@@ -398,18 +416,24 @@ func _on_debarker_byproduct(source_pos: Vector3, item_id: StringName, _count: in
 
 
 func _on_sawmill_output(source_pos: Vector3, item_id: StringName, count: int) -> void:
-	var planer: Node3D = _machines[&"planer"]
-	var dest: Vector3 = Vector3(planer.global_position.x, BELT_Y, planer.global_position.z)
+	var target_node: Node3D = _machines[&"planer"] if GameState.is_machine_built(&"planer") else _loading_dock
+	var dest: Vector3 = Vector3(target_node.global_position.x, BELT_Y, target_node.global_position.z)
+	var enqueue_on_arrive: bool = GameState.is_machine_built(&"planer")
 	for i in range(count):
 		var timer: SceneTreeTimer = get_tree().create_timer(float(i) * 0.2)
 		timer.timeout.connect(func() -> void:
-			_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.72, func() -> void:
-				planer.call("enqueue_item", item_id, 1)
-			)
+			if enqueue_on_arrive:
+				_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.72, func() -> void:
+					target_node.call("enqueue_item", item_id, 1)
+				)
+			else:
+				_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.95, Callable())
 		)
 
 
 func _on_sawmill_byproduct(source_pos: Vector3, item_id: StringName, _count: int) -> void:
+	if not GameState.is_machine_built(&"sawdust_press"):
+		return
 	var press: Node3D = _machines[&"sawdust_press"]
 	var dest: Vector3 = Vector3(press.global_position.x, BELT_Y, press.global_position.z)
 	_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.85, func() -> void:
@@ -418,6 +442,10 @@ func _on_sawmill_byproduct(source_pos: Vector3, item_id: StringName, _count: int
 
 
 func _on_planer_output(source_pos: Vector3, item_id: StringName, _count: int) -> void:
+	if not GameState.is_machine_built(&"workshop"):
+		var dock_dest: Vector3 = Vector3(_loading_dock.global_position.x, BELT_Y, _loading_dock.global_position.z)
+		_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dock_dest], 0.85, Callable())
+		return
 	var ws: Node3D = _machines[&"workshop"]
 	var dest: Vector3 = Vector3(ws.global_position.x, BELT_Y, ws.global_position.z)
 	_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.72, func() -> void:
@@ -426,6 +454,10 @@ func _on_planer_output(source_pos: Vector3, item_id: StringName, _count: int) ->
 
 
 func _on_mdf_output(source_pos: Vector3, item_id: StringName, _count: int) -> void:
+	if not GameState.is_machine_built(&"workshop"):
+		var dock_dest: Vector3 = Vector3(_loading_dock.global_position.x, BELT_Y, _loading_dock.global_position.z)
+		_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dock_dest], 1.0, Callable())
+		return
 	var ws: Node3D = _machines[&"workshop"]
 	var corner: Vector3 = Vector3(ws.global_position.x, BELT_Y, source_pos.z)
 	var dest: Vector3 = Vector3(ws.global_position.x, BELT_Y, ws.global_position.z)
@@ -633,7 +665,10 @@ func _refresh_hud() -> void:
 	era_label.text = String(era_info.get("name", "Early Game"))
 
 	var bark_cnt: int = GameState.get_item_count(&"bark")
-	if GameState.boiler_timer > 0.0:
+	if not GameState.is_machine_built(&"boiler"):
+		steam_quick_btn.text = "Boiler (Belum)"
+		steam_quick_btn.disabled = true
+	elif GameState.boiler_timer > 0.0:
 		steam_quick_btn.text = "STEAM %.0fs" % GameState.boiler_timer
 		steam_quick_btn.disabled = true
 	else:

@@ -258,10 +258,17 @@ func _refresh_waste_box() -> void:
 	briquette_btn.text = "Press Briket (3 Kulit → 1)"
 	briquette_btn.disabled = bark < EconomyDB.BRIQUETTE_BARK_COST
 	UiTheme.style_button(briquette_btn, Color("#d97706"))
-	mdf_btn.text = "Press MDF (4 Serbuk → 1)"
-	mdf_btn.disabled = sawdust < EconomyDB.MDF_SAWDUST_COST
+	if not GameState.is_machine_built(&"sawdust_press"):
+		mdf_btn.text = "Press MDF (Belum Dibangun)"
+		mdf_btn.disabled = true
+	else:
+		mdf_btn.text = "Press MDF (4 Serbuk → 1)"
+		mdf_btn.disabled = sawdust < EconomyDB.MDF_SAWDUST_COST
 	UiTheme.style_button(mdf_btn, Color("#7c3aed"))
-	if GameState.boiler_timer > 0.0:
+	if not GameState.is_machine_built(&"boiler"):
+		steam_btn.text = "Boiler (Belum Dibangun)"
+		steam_btn.disabled = true
+	elif GameState.boiler_timer > 0.0:
 		steam_btn.text = "Steam Aktif (%.0fs)" % GameState.boiler_timer
 		steam_btn.disabled = true
 	else:

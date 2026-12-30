@@ -6,6 +6,7 @@ extends Node
 const STATUS_OK: StringName = &"ok"
 const STATUS_WAIT_INPUT: StringName = &"wait_input"
 const STATUS_WAREHOUSE_FULL: StringName = &"warehouse_full"
+const STATUS_NOT_BUILT: StringName = &"not_built"
 
 var machine_status: Dictionary = {}
 var machine_progress: Dictionary = {}
@@ -14,11 +15,22 @@ var _last_cap: int = -1
 
 
 func _ready() -> void:
-	for mid: StringName in EconomyDB.MACHINE_ORDER:
-		machine_status[mid] = STATUS_OK
-		machine_progress[mid] = 0.0
+	_sync_machine_statuses()
 	EventBus.inventory_changed.connect(func(_id: StringName, _c: int) -> void: _notify_warehouse())
-	EventBus.state_loaded.connect(_notify_warehouse)
+	EventBus.state_loaded.connect(func() -> void:
+		_sync_machine_statuses()
+		_notify_warehouse(true)
+	)
+
+
+func _sync_machine_statuses() -> void:
+	for mid: StringName in EconomyDB.MACHINE_ORDER:
+		if not GameState.is_machine_built(mid):
+			machine_status[mid] = STATUS_NOT_BUILT
+			machine_progress[mid] = 0.0
+		elif not machine_status.has(mid) or machine_status[mid] == STATUS_NOT_BUILT:
+			machine_status[mid] = STATUS_OK
+			machine_progress[mid] = 0.0
 
 
 func get_warehouse_capacity() -> int:
@@ -79,6 +91,8 @@ func get_machine_status(machine_id: StringName) -> StringName:
 
 func get_machine_rate_per_min(machine_id: StringName, level_override: int = -1) -> float:
 	var lvl: int = GameState.get_machine_level(machine_id) if level_override < 0 else level_override
+	if lvl <= 0:
+		return 0.0
 	var speed_mult: float = GameState.get_global_speed_multiplier() * WorkerManager.get_machine_manager_bonus(machine_id)
 	return EconomyDB.get_production_rate_per_min(machine_id, lvl, speed_mult)
 

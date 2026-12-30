@@ -242,6 +242,8 @@ const MACHINES: Dictionary = {
 	&"axe": {
 		"name": "Kapak Manual",
 		"base_time": 1.5,
+		"unlock_cost": 0,
+		"requires": &"",
 		"base_cost": 25,
 		"cost_growth": 1.75,
 		"speed_per_level": 0.25,
@@ -251,6 +253,8 @@ const MACHINES: Dictionary = {
 	&"debarker": {
 		"name": "Debarker (Kupas)",
 		"base_time": 2.0,
+		"unlock_cost": 15,
+		"requires": &"",
 		"base_cost": 40,
 		"cost_growth": 1.7,
 		"speed_per_level": 0.22,
@@ -260,6 +264,8 @@ const MACHINES: Dictionary = {
 	&"sawmill": {
 		"name": "Sawmill (Belah)",
 		"base_time": 2.5,
+		"unlock_cost": 45,
+		"requires": &"debarker",
 		"base_cost": 60,
 		"cost_growth": 1.72,
 		"speed_per_level": 0.22,
@@ -269,6 +275,8 @@ const MACHINES: Dictionary = {
 	&"planer": {
 		"name": "Planer (Halus)",
 		"base_time": 2.0,
+		"unlock_cost": 110,
+		"requires": &"sawmill",
 		"base_cost": 75,
 		"cost_growth": 1.72,
 		"speed_per_level": 0.22,
@@ -278,6 +286,8 @@ const MACHINES: Dictionary = {
 	&"workshop": {
 		"name": "Workshop Rakit",
 		"base_time": 3.0,
+		"unlock_cost": 220,
+		"requires": &"planer",
 		"base_cost": 100,
 		"cost_growth": 1.75,
 		"speed_per_level": 0.24,
@@ -287,6 +297,8 @@ const MACHINES: Dictionary = {
 	&"boiler": {
 		"name": "Steam Boiler",
 		"base_time": 15.0,
+		"unlock_cost": 160,
+		"requires": &"debarker",
 		"base_cost": 80,
 		"cost_growth": 1.8,
 		"speed_per_level": 0.15,
@@ -296,6 +308,8 @@ const MACHINES: Dictionary = {
 	&"sawdust_press": {
 		"name": "Press MDF",
 		"base_time": 3.5,
+		"unlock_cost": 240,
+		"requires": &"sawmill",
 		"base_cost": 95,
 		"cost_growth": 1.75,
 		"speed_per_level": 0.2,
@@ -305,6 +319,8 @@ const MACHINES: Dictionary = {
 	&"truck": {
 		"name": "Truk Pengiriman",
 		"base_time": 4.0,
+		"unlock_cost": 0,
+		"requires": &"",
 		"base_cost": 65,
 		"cost_growth": 1.7,
 		"speed_per_level": 0.2,
@@ -573,10 +589,22 @@ func get_wood_grow_time(tier_id: StringName) -> float:
 	return float(info.get("grow_time", 8.0))
 
 
+func get_machine_unlock_cost(machine_id: StringName) -> int:
+	var info: Dictionary = MACHINES.get(machine_id, {})
+	return int(info.get("unlock_cost", info.get("base_cost", 50)))
+
+
+func get_machine_requirement(machine_id: StringName) -> StringName:
+	var info: Dictionary = MACHINES.get(machine_id, {})
+	return StringName(String(info.get("requires", "")))
+
+
 func get_machine_upgrade_cost(machine_id: StringName, current_level: int) -> int:
 	var info: Dictionary = MACHINES.get(machine_id, {})
 	if info.is_empty():
 		return 999999
+	if current_level <= 0:
+		return get_machine_unlock_cost(machine_id)
 	var base_cost: float = float(info.get("base_cost", 50))
 	var growth: float = float(info.get("cost_growth", 1.75))
 	return int(round(base_cost * pow(growth, max(0, current_level - 1))))
@@ -593,6 +621,8 @@ func get_machine_process_time(machine_id: StringName, level: int) -> float:
 
 
 func get_machine_buffer_capacity(machine_id: StringName, level: int) -> int:
+	if level <= 0:
+		return 0
 	var info: Dictionary = MACHINES.get(machine_id, {})
 	var base_cap: int = int(info.get("buffer_capacity", 8))
 	if base_cap <= 0:
@@ -662,6 +692,8 @@ func get_manager_gem_cost(manager_id: StringName, current_level: int) -> int:
 
 
 func get_production_rate_per_min(machine_id: StringName, level: int, speed_mult: float = 1.0) -> float:
+	if level <= 0:
+		return 0.0
 	var duration: float = get_machine_process_time(machine_id, level) / maxf(0.1, speed_mult)
 	if duration <= 0.0:
 		return 0.0

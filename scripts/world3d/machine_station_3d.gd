@@ -27,13 +27,23 @@ var _spinner: Node3D = null
 var _piston: Node3D = null
 var _base_piston_y: float = 1.28
 var _model_root: Node3D = null
+var _is_built_visual: bool = false
 
 
 func _ready() -> void:
 	hit_area.input_event.connect(_on_input_event)
-	EventBus.machine_upgraded.connect(func(mid: StringName, _lvl: int) -> void:
+	EventBus.machine_upgraded.connect(func(mid: StringName, lvl: int) -> void:
 		if mid == machine_id:
-			_play_upgrade_pop()
+			if not _is_built_visual and lvl >= 1:
+				_build_visual()
+				_play_build_pop()
+			else:
+				_play_upgrade_pop()
+	)
+	EventBus.state_loaded.connect(func() -> void:
+		var now_built: bool = GameState.is_machine_built(machine_id)
+		if now_built != _is_built_visual:
+			_build_visual()
 	)
 	_build_visual()
 
@@ -41,6 +51,16 @@ func _ready() -> void:
 func _build_visual() -> void:
 	for child in model_holder.get_children():
 		child.queue_free()
+	_spinner = null
+	_piston = null
+	_is_built_visual = GameState.is_machine_built(machine_id)
+
+	if not _is_built_visual:
+		_model_root = _build_construction_pad()
+		model_holder.add_child(_model_root)
+		ProductionManager.set_machine_status(machine_id, ProductionManager.STATUS_NOT_BUILT, 0.0)
+		return
+
 	var built: Dictionary = MeshFactory.build_machine_model(machine_id)
 	_model_root = built.get("root") as Node3D
 	_spinner = built.get("spinner") as Node3D
@@ -51,7 +71,43 @@ func _build_visual() -> void:
 		model_holder.add_child(_model_root)
 
 
+func _build_construction_pad() -> Node3D:
+	var root: Node3D = Node3D.new()
+	var tint_map: Dictionary = {
+		&"debarker": Color("#d9772b"),
+		&"sawmill": Color("#3b82f6"),
+		&"planer": Color("#14b8a6"),
+		&"workshop": Color("#f59e0b"),
+		&"boiler": Color("#ef4444"),
+		&"sawdust_press": Color("#8b5cf6")
+	}
+	var accent: Color = tint_map.get(machine_id, Color("#eab308"))
+	# Base wooden pallet frame + blueprint slab
+	root.add_child(MeshFactory.make_box(Vector3(2.4, 0.14, 2.1), Color("#8c6d46"), Vector3(0, 0.07, 0), 0.9))
+	root.add_child(MeshFactory.make_box(Vector3(2.05, 0.08, 1.75), accent.lightened(0.18), Vector3(0, 0.16, 0), 0.72))
+	# Four yellow construction bollards at corners
+	var corners: Array[Vector3] = [
+		Vector3(-1.08, 0.36, -0.92),
+		Vector3(1.08, 0.36, -0.92),
+		Vector3(-1.08, 0.36, 0.92),
+		Vector3(1.08, 0.36, 0.92)
+	]
+	for c: Vector3 in corners:
+		root.add_child(MeshFactory.make_box(Vector3(0.2, 0.52, 0.2), Color("#facc15"), c, 0.65))
+		root.add_child(MeshFactory.make_box(Vector3(0.22, 0.1, 0.22), Color("#1f2937"), c + Vector3(0, 0.14, 0), 0.8))
+	return root
+
+
 func _process(delta: float) -> void:
+	if not GameState.is_machine_built(machine_id):
+		if _is_built_visual:
+			_build_visual()
+		is_working = false
+		process_elapsed = 0.0
+		steam_particles.emitting = false
+		ProductionManager.set_machine_status(machine_id, ProductionManager.STATUS_NOT_BUILT, 0.0)
+		return
+
 	if manual_boost_timer > 0.0:
 		manual_boost_timer = maxf(0.0, manual_boost_timer - delta)
 
@@ -121,6 +177,8 @@ func enqueue_item(_item_id: StringName, count: int = 1) -> void:
 
 
 func get_progress_ratio() -> float:
+	if not GameState.is_machine_built(machine_id):
+		return 0.0
 	if machine_id == &"boiler":
 		if GameState.boiler_timer > 0.0:
 			return clampf(GameState.boiler_timer / maxf(1.0, GameState.boiler_duration), 0.0, 1.0)
@@ -132,6 +190,15 @@ func get_progress_ratio() -> float:
 
 func get_status_text() -> String:
 	var lvl: int = GameState.get_machine_level(machine_id)
+	if lvl <= 0:
+		var unlock_cost: int = EconomyDB.get_machine_unlock_cost(machine_id)
+		if GameState.is_machine_unlockable(machine_id):
+			if GameState.cash >= unlock_cost:
+				return "Bangun %s • $%d" % [display_name, unlock_cost]
+			return "%s • $%d" % [display_name, unlock_cost]
+		var req: StringName = EconomyDB.get_machine_requirement(machine_id)
+		var req_name: String = String(EconomyDB.MACHINES.get(req, {}).get("name", req)).split(" ")[0]
+		return "Terkunci (Bangun %s)" % req_name
 	if machine_id == &"boiler":
 		if GameState.boiler_timer > 0.0:
 			return "Lv.%d • STEAM %.0fs" % [lvl, GameState.boiler_timer]
@@ -258,4 +325,16 @@ func _play_upgrade_pop() -> void:
 		.set_trans(Tween.TRANS_BACK) \
 		.set_ease(Tween.EASE_OUT)
 	tween.tween_property(_model_root, "scale", Vector3(0.95, 0.95, 0.95), 0.08)
+	tween.tween_property(_model_root, "scale", Vector3.ONE, 0.12)
+
+
+func _play_build_pop() -> void:
+	if not _model_root:
+		return
+	_model_root.scale = Vector3(0.25, 0.08, 0.25)
+	var tween: Tween = create_tween()
+	tween.tween_property(_model_root, "scale", Vector3(1.18, 1.26, 1.18), 0.2) \
+		.set_trans(Tween.TRANS_BACK) \
+		.set_ease(Tween.EASE_OUT)
+	tween.tween_property(_model_root, "scale", Vector3(0.94, 0.94, 0.94), 0.09)
 	tween.tween_property(_model_root, "scale", Vector3.ONE, 0.12)

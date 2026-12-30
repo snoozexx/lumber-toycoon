@@ -13,12 +13,12 @@ const STEPS: Array[Dictionary] = [
 		"body": "Pabrik Lumber Toycoon kamu sudah berjalan! Lihat Logger 3D di hutan yang langsung menebang pohon secara otomatis."
 	},
 	{
-		"title": "2/7 • Alur Produksi",
-		"body": "Kayu mentah dikirim otomatis ke Debarker → Sawmill → Planer → Workshop untuk dirakit menjadi produk bernilai tinggi."
+		"title": "2/7 • Bangun Pabrik Bertahap",
+		"body": "Di awal, truk menjual kayu mentah langsung dari hutan. Klik lahan konstruksi atau menu Produksi untuk membangun Debarker → Sawmill → Planer → Workshop satu per satu!"
 	},
 	{
 		"title": "3/7 • Upgrade & Boost Mesin",
-		"body": "Klik mesin 3D atau buka menu Produksi untuk melihat kecepatan /menit, melakukan Upgrade, atau mengaktifkan Boost 2×!"
+		"body": "Setelah mesin dibangun, klik mesin 3D atau buka menu Produksi untuk melihat kecepatan /menit, menaikkan level, atau mengaktifkan Boost 2×!"
 	},
 	{
 		"title": "4/7 • Penjualan & Uang",

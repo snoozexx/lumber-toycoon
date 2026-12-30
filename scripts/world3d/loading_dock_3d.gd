@@ -106,10 +106,28 @@ func get_status_text() -> String:
 	return "Dock: %d siap" % total
 
 
+func _get_sellable_items() -> Array[StringName]:
+	var items: Array[StringName] = []
+	for pid: StringName in EconomyDB.RECIPE_ORDER:
+		items.append(pid)
+	# Also auto-sell terminal-stage materials whose downstream machine is not yet built
+	if not GameState.is_machine_built(&"workshop"):
+		if GameState.is_machine_built(&"sawdust_press"):
+			items.append(&"mdf")
+		items.append(&"smooth_plank")
+	if not GameState.is_machine_built(&"planer"):
+		items.append(&"rough_plank")
+	if not GameState.is_machine_built(&"sawmill"):
+		items.append(&"debarked_log")
+	if not GameState.is_machine_built(&"debarker"):
+		items.append(&"raw_log")
+	return items
+
+
 func _get_total_finished_products() -> int:
 	var total: int = 0
-	for pid: StringName in EconomyDB.RECIPE_ORDER:
-		total += GameState.get_item_count(pid)
+	for item_id: StringName in _get_sellable_items():
+		total += GameState.get_item_count(item_id)
 	return total
 
 
@@ -121,8 +139,8 @@ func _get_surplus_for_sale(item_id: StringName) -> int:
 
 func _get_total_surplus() -> int:
 	var total: int = 0
-	for pid: StringName in EconomyDB.RECIPE_ORDER:
-		total += _get_surplus_for_sale(pid)
+	for item_id: StringName in _get_sellable_items():
+		total += _get_surplus_for_sale(item_id)
 	return total
 
 
@@ -130,13 +148,13 @@ func _dispatch_truck(force_all: bool = false) -> void:
 	var max_load: int = 3 + GameState.get_machine_level(&"truck")
 	var loaded_count: int = 0
 	var total_earned: int = 0
-	for pid: StringName in EconomyDB.RECIPE_ORDER:
+	for item_id: StringName in _get_sellable_items():
 		if loaded_count >= max_load:
 			break
-		var available: int = GameState.get_item_count(pid) if force_all else _get_surplus_for_sale(pid)
+		var available: int = GameState.get_item_count(item_id) if force_all else _get_surplus_for_sale(item_id)
 		if available > 0:
 			var take: int = mini(available, max_load - loaded_count)
-			total_earned += GameState.sell_item(pid, take)
+			total_earned += GameState.sell_item(item_id, take)
 			loaded_count += take
 
 	if loaded_count <= 0:
@@ -181,7 +199,17 @@ func _refresh_cargo_stack() -> void:
 		Vector3(0.1, 1.32, -0.2),
 		Vector3(-0.3, 1.98, -0.2)
 	]
+	var display_item: StringName = GameState.active_recipe
+	if not GameState.is_machine_built(&"workshop"):
+		if GameState.is_machine_built(&"planer"):
+			display_item = &"smooth_plank"
+		elif GameState.is_machine_built(&"sawmill"):
+			display_item = &"rough_plank"
+		elif GameState.is_machine_built(&"debarker"):
+			display_item = &"debarked_log"
+		else:
+			display_item = &"raw_log"
 	for i in range(visible_count):
-		var crate: Node3D = MeshFactory.build_item_model(GameState.active_recipe)
+		var crate: Node3D = MeshFactory.build_item_model(display_item)
 		crate.position = offsets[i]
 		cargo_stack.add_child(crate)

@@ -27,16 +27,26 @@ func calculate_offline_reward(saved_unix: int) -> Dictionary:
 
 	var minutes: float = float(elapsed) / 60.0
 	var logger_rate_per_min: float = (60.0 / EconomyDB.get_worker_interval(&"lumberjack", logger_lvl)) * WorkerManager.get_machine_manager_bonus(&"forest")
-	var sawmill_rate_per_min: float = ProductionManager.get_machine_rate_per_min(&"sawmill") * 0.5
-	var debarker_rate_per_min: float = ProductionManager.get_machine_rate_per_min(&"debarker")
-	var effective_logs_per_min: float = minf(logger_rate_per_min, minf(debarker_rate_per_min, maxf(1.0, sawmill_rate_per_min)))
+	var effective_logs_per_min: float = logger_rate_per_min
+	var sell_item_id: StringName = &"raw_log"
+
+	if GameState.is_machine_built(&"debarker"):
+		effective_logs_per_min = minf(effective_logs_per_min, ProductionManager.get_machine_rate_per_min(&"debarker"))
+		sell_item_id = &"debarked_log"
+	if GameState.is_machine_built(&"sawmill"):
+		effective_logs_per_min = minf(effective_logs_per_min, maxf(1.0, ProductionManager.get_machine_rate_per_min(&"sawmill") * 0.5))
+		sell_item_id = &"rough_plank"
+	if GameState.is_machine_built(&"planer"):
+		sell_item_id = &"smooth_plank"
+	if GameState.is_machine_built(&"workshop"):
+		sell_item_id = GameState.active_recipe
 
 	var raw_wood_produced: int = maxi(1, int(floor(effective_logs_per_min * minutes)))
 	var max_wh_gain: int = maxi(10, ProductionManager.get_warehouse_capacity() * 4)
 	var capped: bool = raw_wood_produced > max_wh_gain
 	var wood_produced: int = mini(raw_wood_produced, max_wh_gain)
 
-	var value_per_log: float = float(GameState.get_item_sell_price(GameState.active_recipe, false)) * 0.6
+	var value_per_log: float = float(GameState.get_item_sell_price(sell_item_id, false)) * 0.65
 	var earned_cash: int = maxi(5, int(round(float(wood_produced) * value_per_log)))
 
 	return {
