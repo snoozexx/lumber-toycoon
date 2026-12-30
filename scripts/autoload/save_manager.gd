@@ -1,11 +1,13 @@
 extends Node
 
-## Local-first persistent save manager tailored for mobile offline play.
-## Uses native SQLite (user://lumber_toycoon.db via godot-sqlite GDExtension) when available
-## on Android/iOS/Desktop, and seamlessly falls back to user://save_data.json until the addon is installed.
+## Local-first persistent save manager:
+## - Inside Godot Editor (laptop dev): writes to res://data/ (visible in project folder).
+## - Exported Mobile (Android/iOS) & Web: writes to user:// (private sandbox, wiped on uninstall).
+## Uses native SQLite (lumber_toycoon.db via godot-sqlite GDExtension) when installed,
+## and seamlessly falls back to save_data.json otherwise.
 
-const SQLITE_DB_PATH: String = "user://lumber_toycoon.db"
-const SAVE_PATH: String = "user://save_data.json"
+const SQLITE_FILENAME: String = "lumber_toycoon.db"
+const SAVE_FILENAME: String = "save_data.json"
 const AUTO_SAVE_INTERVAL: float = 10.0
 
 var pending_offline_summary: Dictionary = {
@@ -18,10 +20,15 @@ var _auto_timer: float = 0.0
 var _save_enabled: bool = false
 var _db: Object = null
 var _use_sqlite: bool = false
+var _storage_dir: String = "user://"
 
 
 func _ready() -> void:
+	_storage_dir = "res://data" if OS.has_feature("editor") else "user://"
+	if _storage_dir == "res://data":
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_storage_dir))
 	_init_sqlite_if_available()
+
 	EventBus.machine_upgraded.connect(func(_id: StringName, _l: int) -> void: _save_if_active())
 	EventBus.machine_worker_upgraded.connect(func(_id: StringName, _l: int) -> void: _save_if_active())
 	EventBus.worker_upgraded.connect(func(_id: StringName, _l: int) -> void: _save_if_active())
@@ -39,6 +46,14 @@ func _exit_tree() -> void:
 		_db = null
 
 
+func _get_sqlite_path() -> String:
+	return _storage_dir.path_join(SQLITE_FILENAME)
+
+
+func _get_save_path() -> String:
+	return _storage_dir.path_join(SAVE_FILENAME)
+
+
 func _init_sqlite_if_available() -> void:
 	if not ClassDB.class_exists("SQLite"):
 		_use_sqlite = false
@@ -48,7 +63,7 @@ func _init_sqlite_if_available() -> void:
 		_use_sqlite = false
 		return
 	_db = instance as Object
-	_db.set("path", SQLITE_DB_PATH)
+	_db.set("path", _get_sqlite_path())
 	var opened: bool = bool(_db.call("open_db"))
 	if not opened:
 		_db = null
@@ -67,8 +82,8 @@ func is_using_sqlite() -> bool:
 
 func get_storage_backend() -> String:
 	if _use_sqlite:
-		return "SQLite (user://lumber_toycoon.db)"
-	return "Memori Lokal (user://save_data.json — pasang godot-sqlite untuk .db)"
+		return "SQLite (%s)" % _get_sqlite_path()
+	return "Memori Lokal (%s)" % _get_save_path()
 
 
 func _process(delta: float) -> void:
@@ -98,7 +113,7 @@ func has_save() -> bool:
 			var rows: Variant = _db.get("query_result")
 			if rows is Array and (rows as Array).size() > 0:
 				return true
-	return FileAccess.file_exists(SAVE_PATH)
+	return FileAccess.file_exists(_get_save_path())
 
 
 func save_game() -> bool:
@@ -112,7 +127,7 @@ func save_game() -> bool:
 		if ok:
 			return true
 
-	var file: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var file: FileAccess = FileAccess.open(_get_save_path(), FileAccess.WRITE)
 	if not file:
 		return false
 	file.store_string(json_text)
@@ -131,8 +146,9 @@ func load_game() -> bool:
 					raw = String((first_row as Dictionary).get("payload", ""))
 
 	# Migrate legacy JSON save into SQLite if SQLite row is not created yet
-	if raw.is_empty() and FileAccess.file_exists(SAVE_PATH):
-		var file: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var save_path: String = _get_save_path()
+	if raw.is_empty() and FileAccess.file_exists(save_path):
+		var file: FileAccess = FileAccess.open(save_path, FileAccess.READ)
 		if file:
 			raw = file.get_as_text()
 			file.close()

@@ -5,3 +5,9 @@
 /export/
 *.translation
 .DS_Store
+
+# Local dev save files inside res://data/
+data/*.json
+data/*.db
+data/*.db-wal
+data/*.db-shm
