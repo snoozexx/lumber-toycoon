@@ -55,15 +55,17 @@ func _build_vast_landscape() -> void:
 	# Central brighter sunny clearing meadow spanning distant forest + haul road + wide factory
 	terrain_root.add_child(MeshFactory.make_box(Vector3(96.0, 0.04, 40.0), Color("#3f7331"), Vector3(-2.0, 0.005, 0.5), 0.94))
 
-	# Gentle distant stepped hills framing the valley
+	# Gentle distant stepped hills framing north & south — NEVER overlapping the asphalt road (z = 8.0)!
 	var hills: Array = [
-		[Vector3(-56.0, 1.0, -28.0), Vector3(36.0, 2.4, 18.0), Color("#2c5423")],
-		[Vector3(-4.0, 1.3, -34.0), Vector3(72.0, 3.0, 18.0), Color("#284e20")],
-		[Vector3(48.0, 1.1, -24.0), Vector3(34.0, 2.5, 24.0), Color("#2e5824")],
-		[Vector3(-60.0, 0.7, 6.0), Vector3(26.0, 1.6, 44.0), Color("#2f5a26")],
-		[Vector3(56.0, 0.6, 10.0), Vector3(28.0, 1.5, 42.0), Color("#2c5624")],
-		[Vector3(-18.0, 0.5, 29.0), Vector3(52.0, 1.2, 16.0), Color("#305c27")],
-		[Vector3(34.0, 0.45, 30.0), Vector3(44.0, 1.1, 18.0), Color("#2b5423")]
+		# North ridges behind the woodland (z <= -24)
+		[Vector3(-58.0, 1.0, -34.0), Vector3(36.0, 2.2, 16.0), Color("#2c5423")],
+		[Vector3(-22.0, 1.2, -36.0), Vector3(44.0, 2.6, 16.0), Color("#284e20")],
+		[Vector3(24.0, 1.1, -35.0), Vector3(48.0, 2.4, 16.0), Color("#2b5322")],
+		[Vector3(64.0, 0.9, -32.0), Vector3(34.0, 2.0, 16.0), Color("#2e5824")],
+		# South ridges far below the road (z >= 26)
+		[Vector3(-44.0, 0.5, 32.0), Vector3(40.0, 1.2, 14.0), Color("#2e5825")],
+		[Vector3(4.0, 0.45, 33.0), Vector3(48.0, 1.1, 14.0), Color("#305c27")],
+		[Vector3(52.0, 0.5, 32.0), Vector3(42.0, 1.2, 14.0), Color("#2b5423")]
 	]
 	for h in hills:
 		terrain_root.add_child(MeshFactory.make_box(h[1], h[2], h[0], 0.95))

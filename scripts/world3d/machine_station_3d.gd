@@ -608,7 +608,7 @@ func get_status_text() -> String:
 			return "%s • $%d" % [display_name, unlock_cost]
 		var req: StringName = EconomyDB.get_machine_requirement(machine_id)
 		var req_name: String = String(EconomyDB.MACHINES.get(req, {}).get("name", req)).split(" ")[0]
-		return "Terkunci (Bangun %s)" % req_name
+		return "%s (Butuh %s)" % [display_name, req_name]
 	if not GameState.has_machine_worker(machine_id):
 		var wc: int = EconomyDB.get_machine_worker_cost(machine_id, 0)
 		return "Lv.%d • Butuh Pekerja ($%d)" % [lvl, wc]
