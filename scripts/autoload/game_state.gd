@@ -31,6 +31,7 @@ var active_orders: Array[Dictionary] = []
 var next_order_id: int = 1
 
 var muted: bool = false
+var hold_for_orders: bool = false
 var last_saved_unix: int = 0
 
 
@@ -85,7 +86,9 @@ func reset_state(keep_prestige: bool) -> void:
 
 	worker_levels.clear()
 	for worker_id: StringName in EconomyDB.WORKER_ORDER:
-		worker_levels[worker_id] = 0
+		worker_levels[worker_id] = 1 if worker_id == &"lumberjack" else 0
+
+	hold_for_orders = false
 
 	boiler_timer = 0.0
 	boiler_duration = EconomyDB.get_boiler_duration(1)
@@ -351,11 +354,13 @@ func _refill_orders() -> void:
 
 
 func get_reserved_count(item_id: StringName) -> int:
-	var reserved: int = 0
+	if not hold_for_orders:
+		return 0
+	# Reserve at most the single lowest-qty matching order so cash keeps flowing
 	for order: Dictionary in active_orders:
 		if StringName(String(order.get("item_id", ""))) == item_id:
-			reserved += int(order.get("qty", 0))
-	return reserved
+			return int(order.get("qty", 0))
+	return 0
 
 
 func count_claimable_orders() -> int:

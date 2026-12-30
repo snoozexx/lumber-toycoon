@@ -44,6 +44,12 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
 text = "ECO Certified +20% aktif!"
 
+[node name="HoldToggle" type="CheckButton" parent="VBox/Header"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "Tahan Stok Kontrak"
+
 [node name="CloseBtn" type="Button" parent="VBox/Header"]
 layout_mode = 2
 focus_mode = 0

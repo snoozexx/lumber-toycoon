@@ -74,6 +74,10 @@ func _ready() -> void:
 
 	_iso_camera_rig = island.get_node("IsoCamera") as Node3D
 	_camera = _iso_camera_rig.get_node("PitchPivot/Camera3D") as Camera3D
+	# Ensure at least 1 active 3D lumberjack chops automatically even on older saves
+	if GameState.get_worker_level(&"lumberjack") < 1:
+		GameState.worker_levels[&"lumberjack"] = 1
+		EventBus.worker_upgraded.emit(&"lumberjack", 1)
 	var env_node: WorldEnvironment = island.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if env_node:
 		_world_env = env_node.environment
@@ -450,15 +454,20 @@ func _tick_weather_scheduler(delta: float) -> void:
 func _on_weather_changed(event_id: StringName, _remaining: float) -> void:
 	rain_particles.emitting = event_id == &"rain"
 	if _world_env:
-		var target_sky: Color = Color(0.45, 0.72, 0.92, 1)
+		var target_bg: Color = Color(0.19, 0.34, 0.18, 1)
+		var target_amb: float = 0.24
 		if event_id == &"rain":
-			target_sky = Color(0.28, 0.38, 0.5, 1)
+			target_bg = Color(0.13, 0.22, 0.16, 1)
+			target_amb = 0.18
 		elif event_id == &"toy_fever":
-			target_sky = Color(0.56, 0.76, 0.92, 1)
+			target_bg = Color(0.22, 0.36, 0.18, 1)
+			target_amb = 0.28
 		var t: Tween = create_tween()
-		t.tween_property(_world_env, "background_color", target_sky, 1.0)
+		t.set_parallel(true)
+		t.tween_property(_world_env, "background_color", target_bg, 1.0)
+		t.tween_property(_world_env, "ambient_light_energy", target_amb, 1.0)
 	if _sun_light:
-		var target_energy: float = 0.6 if event_id == &"rain" else (1.05 if event_id == &"toy_fever" else 0.92)
+		var target_energy: float = 0.62 if event_id == &"rain" else (1.18 if event_id == &"toy_fever" else 1.05)
 		var tl: Tween = create_tween()
 		tl.tween_property(_sun_light, "light_energy", target_energy, 1.0)
 	_refresh_weather_banner()
@@ -529,9 +538,15 @@ func _create_world_badge(initial_text: String) -> Label:
 	lbl.text = initial_text
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lbl.add_theme_font_size_override("font_size", 11)
-	lbl.add_theme_color_override("font_color", Color(1, 1, 1, 0.95))
-	lbl.add_theme_color_override("font_outline_color", Color(0.08, 0.09, 0.12, 0.9))
-	lbl.add_theme_constant_override("outline_size", 3)
+	lbl.add_theme_color_override("font_color", Color(0.98, 0.97, 0.94, 1.0))
+	var bg: StyleBoxFlat = StyleBoxFlat.new()
+	bg.bg_color = Color(0.08, 0.1, 0.13, 0.82)
+	bg.set_corner_radius_all(6)
+	bg.content_margin_left = 7.0
+	bg.content_margin_right = 7.0
+	bg.content_margin_top = 2.0
+	bg.content_margin_bottom = 2.0
+	lbl.add_theme_stylebox_override("normal", bg)
 	return lbl
 
 

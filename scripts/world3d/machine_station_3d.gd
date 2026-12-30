@@ -142,11 +142,11 @@ func get_status_text() -> String:
 func _can_start_cycle() -> bool:
 	match machine_id:
 		&"debarker":
-			return _input_queue >= 1 and GameState.get_item_count(&"raw_log") >= 1
+			return GameState.get_item_count(&"raw_log") >= 1
 		&"sawmill":
-			return _input_queue >= 1 and GameState.get_item_count(&"debarked_log") >= 1
+			return GameState.get_item_count(&"debarked_log") >= 1
 		&"planer":
-			return _input_queue >= 1 and GameState.get_item_count(&"rough_plank") >= 1
+			return GameState.get_item_count(&"rough_plank") >= 1
 		&"sawdust_press":
 			return GameState.get_item_count(&"sawdust") >= EconomyDB.MDF_SAWDUST_COST
 		&"workshop":

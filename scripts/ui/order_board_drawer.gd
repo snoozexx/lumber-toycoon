@@ -8,6 +8,7 @@ signal order_claimed(reward_cash: int, reward_rep: int)
 @onready var orders_box: HBoxContainer = $VBox/Content/OrdersBox
 @onready var close_btn: Button = $VBox/Header/CloseBtn
 @onready var eco_status_label: Label = $VBox/Header/EcoStatusLabel
+@onready var hold_toggle: CheckButton = $VBox/Header/HoldToggle
 @onready var briquette_btn: Button = $VBox/Content/ZeroWasteBox/BriquetteBtn
 @onready var mdf_btn: Button = $VBox/Content/ZeroWasteBox/MdfBtn
 @onready var steam_btn: Button = $VBox/Content/ZeroWasteBox/SteamBtn
@@ -18,6 +19,14 @@ var _timer_labels: Array[Label] = []
 
 func _ready() -> void:
 	close_btn.pressed.connect(func() -> void: close_requested.emit())
+	hold_toggle.button_pressed = GameState.hold_for_orders
+	hold_toggle.toggled.connect(func(pressed: bool) -> void:
+		GameState.hold_for_orders = pressed
+		EventBus.toast_requested.emit(
+			"Stok ditahan untuk kontrak" if pressed else "Semua produk langsung dijual truk",
+			Color("#60a5fa")
+		)
+	)
 	briquette_btn.pressed.connect(func() -> void:
 		if GameState.press_briquette():
 			EventBus.toast_requested.emit("1 Briket Kayu selesai dicetak!", Color("#fbbf24"))
