@@ -188,21 +188,27 @@ func _dispatch_truck(force_all: bool = false) -> void:
 	_refresh_cargo_stack()
 
 	var home_x: float = global_position.x
-	var truck_speed: float = 5.6
-	var depart_dist: float = 20.0
-	var return_start_x: float = home_x - 22.0
-	var return_dist: float = home_x - return_start_x
-	var depart_time: float = depart_dist / truck_speed
-	var return_time: float = return_dist / truck_speed
+	var cruise_speed: float = 7.2
+	var exit_x: float = 72.0
+	var enter_x: float = -72.0
+	var accel_x: float = home_x + 6.0
+	var brake_x: float = home_x - 8.0
 
 	var tween: Tween = create_tween()
-	tween.tween_property(truck_holder, "global_position:x", home_x + depart_dist, depart_time) \
+	# Pull out gently from Loading Dock, then cruise steadily off the far-right end of the road
+	tween.tween_property(truck_holder, "global_position:x", accel_x, 1.4) \
 		.set_trans(Tween.TRANS_SINE) \
 		.set_ease(Tween.EASE_IN)
+	tween.tween_property(truck_holder, "global_position:x", exit_x, (exit_x - accel_x) / cruise_speed) \
+		.set_trans(Tween.TRANS_LINEAR)
+	tween.tween_interval(0.75)
+	# Re-enter cleanly from the far-left end of the road (beyond the forest)
 	tween.tween_callback(func() -> void:
-		truck_holder.global_position = Vector3(return_start_x, 0.08, road_z)
+		truck_holder.global_position = Vector3(enter_x, 0.08, road_z)
 	)
-	tween.tween_property(truck_holder, "global_position:x", home_x, return_time) \
+	tween.tween_property(truck_holder, "global_position:x", brake_x, (brake_x - enter_x) / cruise_speed) \
+		.set_trans(Tween.TRANS_LINEAR)
+	tween.tween_property(truck_holder, "global_position:x", home_x, 1.8) \
 		.set_trans(Tween.TRANS_SINE) \
 		.set_ease(Tween.EASE_OUT)
 	tween.tween_callback(func() -> void:
