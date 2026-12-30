@@ -26,6 +26,8 @@ func _ready() -> void:
 	_streams[&"coin"] = _synth_chime(880.0, 1175.0, 0.16, 0.35)
 	_streams[&"boost"] = _synth_chime(420.0, 740.0, 0.22, 0.35)
 	_streams[&"upgrade"] = _synth_chime(523.0, 784.0, 0.2, 0.38)
+	_streams[&"level_up"] = _synth_chime(587.0, 1046.0, 0.28, 0.42)
+	_streams[&"achievement"] = _synth_chime(659.0, 1318.0, 0.26, 0.4)
 	_streams[&"click"] = _synth_tone(640.0, 520.0, 0.04, 0.2)
 
 	EventBus.play_sfx.connect(play_sfx)

@@ -46,6 +46,15 @@ func _build_dock_visuals() -> void:
 
 
 func _process(delta: float) -> void:
+	if WorkerManager.has_auto_claim_orders():
+		for i in range(GameState.active_orders.size()):
+			var order: Dictionary = GameState.active_orders[i]
+			var req_item: StringName = StringName(String(order.get("item_id", "")))
+			var req_qty: int = int(order.get("qty", 1))
+			if GameState.get_item_count(req_item) >= req_qty:
+				GameState.complete_order(i)
+				break
+
 	if is_dispatching:
 		return
 	if _get_total_surplus() <= 0:
@@ -56,7 +65,8 @@ func _process(delta: float) -> void:
 	var base_interval: float = EconomyDB.get_machine_process_time(&"truck", truck_lvl)
 	var weather_info: Dictionary = EconomyDB.WEATHER_EVENTS.get(GameState.active_weather, {})
 	var weather_mult: float = float(weather_info.get("truck_mult", 1.0))
-	var interval: float = base_interval / maxf(0.4, weather_mult)
+	var handling_mult: float = WorkerManager.get_warehouse_handling_bonus() * WorkerManager.get_machine_manager_bonus(&"truck")
+	var interval: float = maxf(0.8, base_interval / maxf(0.4, weather_mult * handling_mult))
 
 	auto_timer += delta
 	if auto_timer >= interval:
@@ -78,7 +88,11 @@ func get_progress_ratio() -> float:
 	if is_dispatching or _get_total_surplus() <= 0:
 		return 0.0
 	var truck_lvl: int = GameState.get_machine_level(&"truck")
-	var interval: float = EconomyDB.get_machine_process_time(&"truck", truck_lvl)
+	var base_interval: float = EconomyDB.get_machine_process_time(&"truck", truck_lvl)
+	var weather_info: Dictionary = EconomyDB.WEATHER_EVENTS.get(GameState.active_weather, {})
+	var weather_mult: float = float(weather_info.get("truck_mult", 1.0))
+	var handling_mult: float = WorkerManager.get_warehouse_handling_bonus() * WorkerManager.get_machine_manager_bonus(&"truck")
+	var interval: float = maxf(0.8, base_interval / maxf(0.4, weather_mult * handling_mult))
 	return clampf(auto_timer / maxf(0.2, interval), 0.0, 1.0)
 
 

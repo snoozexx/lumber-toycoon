@@ -5,6 +5,7 @@ extends Node3D
 
 signal output_ready(source_pos: Vector3, item_id: StringName, count: int)
 signal byproduct_ready(source_pos: Vector3, item_id: StringName, count: int)
+signal upgrade_requested(machine_id: StringName)
 
 const MeshFactory = preload("res://scripts/world3d/mesh_factory.gd")
 
@@ -30,6 +31,10 @@ var _model_root: Node3D = null
 
 func _ready() -> void:
 	hit_area.input_event.connect(_on_input_event)
+	EventBus.machine_upgraded.connect(func(mid: StringName, _lvl: int) -> void:
+		if mid == machine_id:
+			_play_upgrade_pop()
+	)
 	_build_visual()
 
 
@@ -55,18 +60,25 @@ func _process(delta: float) -> void:
 		return
 
 	if not is_working:
+		if ProductionManager.is_warehouse_full() and machine_id != &"workshop":
+			ProductionManager.set_machine_status(machine_id, ProductionManager.STATUS_WAREHOUSE_FULL, 0.0)
+			if _piston:
+				_piston.position.y = lerpf(_piston.position.y, _base_piston_y, delta * 6.0)
+			return
 		if _can_start_cycle():
 			_start_cycle()
 		else:
+			ProductionManager.set_machine_status(machine_id, ProductionManager.STATUS_WAIT_INPUT, 0.0)
 			if _piston:
 				_piston.position.y = lerpf(_piston.position.y, _base_piston_y, delta * 6.0)
 			return
 
-	var speed_mult: float = GameState.get_global_speed_multiplier()
+	var speed_mult: float = GameState.get_global_speed_multiplier() * WorkerManager.get_machine_manager_bonus(machine_id)
 	if manual_boost_timer > 0.0:
 		speed_mult *= 2.0
 
 	process_elapsed += delta * speed_mult
+	ProductionManager.set_machine_status(machine_id, ProductionManager.STATUS_OK, get_progress_ratio())
 
 	# Animate spinning drum / circular blade / gear
 	if _spinner:
@@ -93,18 +105,14 @@ func _on_input_event(_camera: Node, event: InputEvent, _pos: Vector3, _normal: V
 
 
 func _on_clicked() -> void:
-	if machine_id == &"boiler":
-		if not GameState.activate_boiler_boost():
-			EventBus.toast_requested.emit(
-				"Butuh %d Kulit Kayu untuk Overdrive!" % EconomyDB.BOILER_BARK_COST,
-				Color("#fbbf24")
-			)
-		_play_pulse_tween()
-		return
-
-	manual_boost_timer = 3.0
-	EventBus.machine_boost_clicked.emit(machine_id)
+	upgrade_requested.emit(machine_id)
 	EventBus.play_sfx.emit(&"click")
+	_play_pulse_tween()
+
+
+func apply_manual_boost(duration: float = 3.0) -> void:
+	manual_boost_timer = maxf(manual_boost_timer, duration)
+	EventBus.machine_boost_clicked.emit(machine_id)
 	_play_pulse_tween()
 
 
@@ -128,8 +136,13 @@ func get_status_text() -> String:
 		if GameState.boiler_timer > 0.0:
 			return "Lv.%d • STEAM %.0fs" % [lvl, GameState.boiler_timer]
 		return "Lv.%d • Kulit %d/%d" % [lvl, GameState.get_item_count(&"bark"), EconomyDB.BOILER_BARK_COST]
+	var status: StringName = ProductionManager.get_machine_status(machine_id)
+	if status == ProductionManager.STATUS_WAREHOUSE_FULL:
+		return "Lv.%d • ! PENUH" % lvl
 	if manual_boost_timer > 0.0 and is_working:
 		return "Lv.%d • BOOST 2×" % lvl
+	if status == ProductionManager.STATUS_WAIT_INPUT:
+		return "Lv.%d • Kosong" % lvl
 	match machine_id:
 		&"debarker": return "Lv.%d • Log %d" % [lvl, GameState.get_item_count(&"raw_log")]
 		&"sawmill": return "Lv.%d • Kupas %d" % [lvl, GameState.get_item_count(&"debarked_log")]
@@ -234,4 +247,15 @@ func _play_pulse_tween() -> void:
 		return
 	var tween: Tween = create_tween()
 	tween.tween_property(_model_root, "scale", Vector3(1.06, 0.94, 1.06), 0.06)
+	tween.tween_property(_model_root, "scale", Vector3.ONE, 0.12)
+
+
+func _play_upgrade_pop() -> void:
+	if not _model_root:
+		return
+	var tween: Tween = create_tween()
+	tween.tween_property(_model_root, "scale", Vector3(1.2, 1.24, 1.2), 0.1) \
+		.set_trans(Tween.TRANS_BACK) \
+		.set_ease(Tween.EASE_OUT)
+	tween.tween_property(_model_root, "scale", Vector3(0.95, 0.95, 0.95), 0.08)
 	tween.tween_property(_model_root, "scale", Vector3.ONE, 0.12)

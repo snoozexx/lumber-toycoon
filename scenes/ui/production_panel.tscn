@@ -1,0 +1,44 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/production_panel.gd" id="1_pp"]
+
+[node name="ProductionPanel" type="PanelContainer"]
+custom_minimum_size = Vector2(0, 204)
+mouse_filter = 0
+script = ExtResource("1_pp")
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Header" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.18, 0.12, 0.08, 1)
+theme_override_font_sizes/font_size = 15
+text = "Panel Produksi & Mesin"
+
+[node name="RecipesBtn" type="Button" parent="VBox/Header"]
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Resep Workshop"
+
+[node name="CloseBtn" type="Button" parent="VBox/Header"]
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Tutup"
+
+[node name="Scroll" type="ScrollContainer" parent="VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+vertical_scroll_mode = 0
+
+[node name="ListBox" type="HBoxContainer" parent="VBox/Scroll"]
+layout_mode = 2
+theme_override_constants/separation = 9

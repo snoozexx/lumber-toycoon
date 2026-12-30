@@ -1,14 +1,18 @@
 extends PanelContainer
 
-## Lumber Inc-style bottom drawer for selecting Workshop target product.
+## Warm cozy drawer for selecting Workshop target product.
 
 signal close_requested()
+
+const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 
 @onready var list_box: HBoxContainer = $VBox/Scroll/ListBox
 @onready var close_btn: Button = $VBox/Header/CloseBtn
 
 
 func _ready() -> void:
+	add_theme_stylebox_override("panel", UiTheme.panel_warm_drawer())
+	UiTheme.style_button(close_btn, Color("#64748b"))
 	close_btn.pressed.connect(func() -> void: close_requested.emit())
 	EventBus.active_recipe_changed.connect(func(_id: StringName) -> void: _rebuild())
 	EventBus.reputation_changed.connect(func(_v: int) -> void: _rebuild())
@@ -30,14 +34,19 @@ func _rebuild() -> void:
 		var unlocked: bool = EconomyDB.is_recipe_unlocked(pid, GameState.reputation, GameState.unlocked_zones)
 		var is_active: bool = GameState.active_recipe == pid
 
-		var card: PanelContainer = _make_card(is_active, unlocked)
-		card.custom_minimum_size = Vector2(158, 134)
+		var border_col: Color = Color("#2563eb") if is_active else (Color("#c8a97e") if unlocked else Color("#94a3b8"))
+		var card: PanelContainer = PanelContainer.new()
+		card.custom_minimum_size = Vector2(162, 134)
+		card.add_theme_stylebox_override("panel", UiTheme.card_cream(border_col, 3 if is_active else 2, 12))
+		if not unlocked:
+			card.modulate = Color(0.85, 0.85, 0.85, 0.88)
 
 		var vbox: VBoxContainer = VBoxContainer.new()
 		vbox.add_theme_constant_override("separation", 4)
 		card.add_child(vbox)
 
 		var top: HBoxContainer = HBoxContainer.new()
+		top.add_theme_constant_override("separation", 8)
 		vbox.add_child(top)
 
 		var icon: TextureRect = TextureRect.new()
@@ -56,19 +65,20 @@ func _rebuild() -> void:
 		var name_lbl: Label = Label.new()
 		name_lbl.text = String(recipe.get("name", pid))
 		name_lbl.add_theme_font_size_override("font_size", 12)
+		name_lbl.add_theme_color_override("font_color", Color("#2b1e14"))
 		name_lbl.clip_text = true
 		info.add_child(name_lbl)
 
 		var price_lbl: Label = Label.new()
 		price_lbl.text = "$%d • T%d" % [GameState.get_item_sell_price(pid, false), int(recipe.get("tier", 1))]
 		price_lbl.add_theme_font_size_override("font_size", 11)
-		price_lbl.add_theme_color_override("font_color", Color("#4ade80"))
+		price_lbl.add_theme_color_override("font_color", Color("#15803d"))
 		info.add_child(price_lbl)
 
 		var req_lbl: Label = Label.new()
 		req_lbl.text = _format_inputs(recipe.get("inputs", {}))
 		req_lbl.add_theme_font_size_override("font_size", 10)
-		req_lbl.add_theme_color_override("font_color", Color("#cbd5e1"))
+		req_lbl.add_theme_color_override("font_color", Color("#5c4430"))
 		req_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 		req_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		vbox.add_child(req_lbl)
@@ -81,11 +91,14 @@ func _rebuild() -> void:
 			var min_wood: String = String(recipe.get("min_wood", "pine")).capitalize()
 			btn.text = "★%d • %s" % [min_rep, min_wood]
 			btn.disabled = true
+			UiTheme.style_button(btn, Color("#94a3b8"))
 		elif is_active:
 			btn.text = "AKTIF"
 			btn.disabled = true
+			UiTheme.style_button(btn, Color("#2563eb"))
 		else:
 			btn.text = "Pilih"
+			UiTheme.style_button(btn, Color("#16a34a"))
 			var chosen: StringName = pid
 			btn.pressed.connect(func() -> void:
 				GameState.set_active_recipe(chosen)
@@ -103,27 +116,3 @@ func _format_inputs(inputs: Dictionary) -> String:
 		var item_name: String = EconomyDB.get_item_name(StringName(String(k)))
 		parts.append("%dx %s" % [int(inputs[k]), item_name])
 	return ", ".join(parts)
-
-
-func _make_card(is_active: bool, unlocked: bool) -> PanelContainer:
-	var p: PanelContainer = PanelContainer.new()
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	if is_active:
-		sb.bg_color = Color(0.16, 0.27, 0.42, 0.96)
-		sb.border_color = Color("#3b82f6")
-		sb.set_border_width_all(2)
-	elif unlocked:
-		sb.bg_color = Color(0.14, 0.16, 0.2, 0.96)
-		sb.border_color = Color(0.32, 0.37, 0.45, 0.9)
-		sb.set_border_width_all(1)
-	else:
-		sb.bg_color = Color(0.11, 0.12, 0.15, 0.85)
-		sb.border_color = Color(0.24, 0.26, 0.3, 0.7)
-		sb.set_border_width_all(1)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 10.0
-	sb.content_margin_top = 8.0
-	sb.content_margin_right = 10.0
-	sb.content_margin_bottom = 8.0
-	p.add_theme_stylebox_override("panel", sb)
-	return p

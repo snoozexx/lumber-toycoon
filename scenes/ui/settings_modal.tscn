@@ -1,0 +1,147 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/settings_modal.gd" id="1_sm"]
+
+[node name="SettingsModal" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+script = ExtResource("1_sm")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.52)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Card" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(460, 320)
+layout_mode = 2
+mouse_filter = 0
+
+[node name="VBox" type="VBoxContainer" parent="Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="Center/Card/VBox"]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="Center/Card/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.18, 0.12, 0.08, 1)
+theme_override_font_sizes/font_size = 19
+text = "Pengaturan"
+
+[node name="CloseBtn" type="Button" parent="Center/Card/VBox/Header"]
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "✕"
+
+[node name="QuickGrid" type="GridContainer" parent="Center/Card/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="AudioBtn" type="Button" parent="Center/Card/VBox/QuickGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Audio: ON"
+
+[node name="SaveBtn" type="Button" parent="Center/Card/VBox/QuickGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Simpan Sekarang"
+
+[node name="ResetCamBtn" type="Button" parent="Center/Card/VBox/QuickGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Reset Kamera"
+
+[node name="TutorialBtn" type="Button" parent="Center/Card/VBox/QuickGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Ulangi Tutorial"
+
+[node name="BackupBox" type="VBoxContainer" parent="Center/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BackupTitle" type="Label" parent="Center/Card/VBox/BackupBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.25, 0.16, 1)
+theme_override_font_sizes/font_size = 13
+text = "Backup Kode Save (Base64)"
+
+[node name="CodeEdit" type="LineEdit" parent="Center/Card/VBox/BackupBox"]
+layout_mode = 2
+placeholder_text = "Tempel kode save di sini..."
+
+[node name="BtnRow" type="HBoxContainer" parent="Center/Card/VBox/BackupBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ExportBtn" type="Button" parent="Center/Card/VBox/BackupBox/BtnRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Export & Salin"
+
+[node name="ImportBtn" type="Button" parent="Center/Card/VBox/BackupBox/BtnRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Import Save"
+
+[node name="StatusLabel" type="Label" parent="Center/Card/VBox/BackupBox"]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = ""
+
+[node name="FooterRow" type="HBoxContainer" parent="Center/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="MenuBtn" type="Button" parent="Center/Card/VBox/FooterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Kembali ke Menu"
+
+[node name="ResetSaveBtn" type="Button" parent="Center/Card/VBox/FooterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Reset Save"

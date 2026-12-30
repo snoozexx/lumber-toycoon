@@ -1,27 +1,10 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/order_board_drawer.gd" id="1_ob"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_drawer"]
-bg_color = Color(0.1, 0.12, 0.16, 0.95)
-border_width_left = 1
-border_width_top = 2
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.35, 0.42, 0.52, 0.85)
-corner_radius_top_left = 16
-corner_radius_top_right = 16
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-content_margin_left = 14.0
-content_margin_top = 10.0
-content_margin_right = 14.0
-content_margin_bottom = 10.0
-
 [node name="OrderBoardDrawer" type="PanelContainer"]
-custom_minimum_size = Vector2(0, 196)
+custom_minimum_size = Vector2(0, 206)
 mouse_filter = 0
-theme_override_styles/panel = SubResource("StyleBoxFlat_drawer")
 script = ExtResource("1_ob")
 
 [node name="VBox" type="VBoxContainer" parent="."]
@@ -34,9 +17,9 @@ theme_override_constants/separation = 12
 
 [node name="TitleLabel" type="Label" parent="VBox/Header"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.96, 0.93, 0.86, 1)
+theme_override_colors/font_color = Color(0.18, 0.12, 0.08, 1)
 theme_override_font_sizes/font_size = 15
-text = "Order Board & Zero-Waste"
+text = "Pesanan Pelanggan & Zero-Waste"
 
 [node name="EcoStatusLabel" type="Label" parent="VBox/Header"]
 layout_mode = 2
@@ -47,55 +30,63 @@ text = "ECO Certified +20% aktif!"
 [node name="HoldToggle" type="CheckButton" parent="VBox/Header"]
 layout_mode = 2
 focus_mode = 0
+theme_override_colors/font_color = Color(0.24, 0.17, 0.11, 1)
 theme_override_font_sizes/font_size = 11
 text = "Tahan Stok Kontrak"
 
 [node name="CloseBtn" type="Button" parent="VBox/Header"]
 layout_mode = 2
 focus_mode = 0
+mouse_default_cursor_shape = 2
 text = "Tutup"
 
 [node name="Content" type="HBoxContainer" parent="VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 
 [node name="OrdersBox" type="HBoxContainer" parent="VBox/Content"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 10
 
-[node name="ZeroWasteBox" type="VBoxContainer" parent="VBox/Content"]
+[node name="ZeroWastePanel" type="PanelContainer" parent="VBox/Content"]
 custom_minimum_size = Vector2(236, 0)
+layout_mode = 2
+
+[node name="ZeroWasteBox" type="VBoxContainer" parent="VBox/Content/ZeroWastePanel"]
 layout_mode = 2
 theme_override_constants/separation = 5
 
-[node name="WasteTitle" type="Label" parent="VBox/Content/ZeroWasteBox"]
+[node name="WasteTitle" type="Label" parent="VBox/Content/ZeroWastePanel/ZeroWasteBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.96, 0.82, 0.45, 1)
+theme_override_colors/font_color = Color(0.55, 0.27, 0.03, 1)
 theme_override_font_sizes/font_size = 12
 text = "Pengolahan Limbah Cepat"
 
-[node name="WasteInfoLabel" type="Label" parent="VBox/Content/ZeroWasteBox"]
+[node name="WasteInfoLabel" type="Label" parent="VBox/Content/ZeroWastePanel/ZeroWasteBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.82, 0.86, 0.92, 1)
+theme_override_colors/font_color = Color(0.32, 0.24, 0.16, 1)
 theme_override_font_sizes/font_size = 10
 text = "Kulit 0 • Serbuk 0 • Briket 0 • MDF 0"
 
-[node name="BriquetteBtn" type="Button" parent="VBox/Content/ZeroWasteBox"]
+[node name="BriquetteBtn" type="Button" parent="VBox/Content/ZeroWastePanel/ZeroWasteBox"]
 layout_mode = 2
 focus_mode = 0
+mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 11
 text = "Press Briket (3 Kulit → 1)"
 
-[node name="MdfBtn" type="Button" parent="VBox/Content/ZeroWasteBox"]
+[node name="MdfBtn" type="Button" parent="VBox/Content/ZeroWastePanel/ZeroWasteBox"]
 layout_mode = 2
 focus_mode = 0
+mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 11
 text = "Press MDF (4 Serbuk → 1)"
 
-[node name="SteamBtn" type="Button" parent="VBox/Content/ZeroWasteBox"]
+[node name="SteamBtn" type="Button" parent="VBox/Content/ZeroWastePanel/ZeroWasteBox"]
 layout_mode = 2
 focus_mode = 0
+mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 11
 text = "Boiler Overdrive (3 Kulit)"

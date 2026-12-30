@@ -1,0 +1,126 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/upgrade_modal.gd" id="1_um"]
+
+[node name="UpgradeModal" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+script = ExtResource("1_um")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.5)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Card" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(440, 260)
+layout_mode = 2
+mouse_filter = 0
+
+[node name="VBox" type="VBoxContainer" parent="Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="Center/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="Center/Card/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.18, 0.12, 0.08, 1)
+theme_override_font_sizes/font_size = 19
+text = "Sawmill Upgrade"
+
+[node name="CloseBtn" type="Button" parent="Center/Card/VBox/Header"]
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "✕"
+
+[node name="HeroRow" type="HBoxContainer" parent="Center/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="IconBadge" type="PanelContainer" parent="Center/Card/VBox/HeroRow"]
+custom_minimum_size = Vector2(88, 88)
+layout_mode = 2
+
+[node name="IconLabel" type="Label" parent="Center/Card/VBox/HeroRow/IconBadge"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 24
+text = "SAW"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="StatsBox" type="VBoxContainer" parent="Center/Card/VBox/HeroRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="LevelLabel" type="Label" parent="Center/Card/VBox/HeroRow/StatsBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.34, 0.04, 1)
+theme_override_font_sizes/font_size = 17
+text = "Level 1 → 2"
+
+[node name="SpeedLabel" type="Label" parent="Center/Card/VBox/HeroRow/StatsBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.14, 0.14, 0.16, 1)
+theme_override_font_sizes/font_size = 14
+text = "Kecepatan: 12.0 → 14.6 / min"
+
+[node name="BufferLabel" type="Label" parent="Center/Card/VBox/HeroRow/StatsBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.27, 0.19, 1)
+theme_override_font_sizes/font_size = 13
+text = "Buffer: 10 → 12 unit"
+
+[node name="StatusLabel" type="Label" parent="Center/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.08, 0.5, 0.24, 1)
+theme_override_font_sizes/font_size = 13
+text = "Status: Berjalan Normal"
+horizontal_alignment = 1
+
+[node name="Buttons" type="HBoxContainer" parent="Center/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="BoostBtn" type="Button" parent="Center/Card/VBox/Buttons"]
+custom_minimum_size = Vector2(142, 42)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 14
+text = "Boost 2× (3s)"
+
+[node name="UpgradeBtn" type="Button" parent="Center/Card/VBox/Buttons"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 16
+text = "$60   Upgrade"
