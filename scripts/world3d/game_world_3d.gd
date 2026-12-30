@@ -156,6 +156,7 @@ func _show_offline_summary_if_any() -> void:
 	var off_cash: int = int(summary.get("cash", 0))
 	var off_sec: int = int(summary.get("seconds", 0))
 	if off_cash > 0 and off_sec >= 30:
+		GameState.earn_cash(off_cash)
 		var mins: int = maxi(1, int(round(float(off_sec) / 60.0)))
 		EventBus.toast_requested.emit("Selamat datang kembali! Offline %dm: +$%d" % [mins, off_cash], Color("#4ade80"))
 

@@ -1,14 +1,17 @@
 extends Node
 
-## Versioned JSON persistence (user://save_data.json -> IndexedDB on Web exports),
-## auto-save every 10s, offline progress (cap 8h), and Base64 export/import codes.
+## Versioned JSON persistence (save_version: 2, user://save_data.json -> IndexedDB on Web).
+## Backward-compatible with v1 saves, delegates offline calc to IdleManager, and supports Base64 backup.
 
 const SAVE_PATH: String = "user://save_data.json"
 const AUTO_SAVE_INTERVAL: float = 10.0
-const MAX_OFFLINE_SECONDS: int = 28800
 
-var pending_offline_cash: int = 0
-var pending_offline_seconds: int = 0
+var pending_offline_summary: Dictionary = {
+	"cash": 0,
+	"wood_produced": 0,
+	"seconds": 0,
+	"capped_by_warehouse": false
+}
 var _auto_timer: float = 0.0
 var _save_enabled: bool = false
 
@@ -16,6 +19,8 @@ var _save_enabled: bool = false
 func _ready() -> void:
 	EventBus.machine_upgraded.connect(func(_id: StringName, _l: int) -> void: _save_if_active())
 	EventBus.worker_upgraded.connect(func(_id: StringName, _l: int) -> void: _save_if_active())
+	EventBus.manager_upgraded.connect(func(_id: StringName, _l: int) -> void: _save_if_active())
+	EventBus.achievement_claimed.connect(func(_id: StringName) -> void: _save_if_active())
 	EventBus.order_completed.connect(func(_o: Dictionary, _c: int, _r: int) -> void: _save_if_active())
 	EventBus.zone_unlocked.connect(func(_z: StringName) -> void: _save_if_active())
 	EventBus.prestige_completed.connect(func(_n: int) -> void: _save_if_active())
@@ -73,15 +78,19 @@ func load_game() -> bool:
 	var data: Dictionary = parsed
 	var saved_unix: int = int(data.get("last_saved_unix", 0))
 	GameState.from_dict(data)
-	_compute_offline_progress(saved_unix)
+	pending_offline_summary = IdleManager.calculate_offline_reward(saved_unix)
 	return true
 
 
 func delete_save() -> void:
 	if has_save():
 		DirAccess.remove_absolute(SAVE_PATH)
-	pending_offline_cash = 0
-	pending_offline_seconds = 0
+	pending_offline_summary = {
+		"cash": 0,
+		"wood_produced": 0,
+		"seconds": 0,
+		"capped_by_warehouse": false
+	}
 
 
 func export_save_code() -> String:
@@ -105,32 +114,14 @@ func import_save_code(code: String) -> bool:
 
 
 func consume_offline_summary() -> Dictionary:
-	var out: Dictionary = {
-		"cash": pending_offline_cash,
-		"seconds": pending_offline_seconds
+	var out: Dictionary = pending_offline_summary.duplicate()
+	pending_offline_summary = {
+		"cash": 0,
+		"wood_produced": 0,
+		"seconds": 0,
+		"capped_by_warehouse": false
 	}
-	pending_offline_cash = 0
-	pending_offline_seconds = 0
 	return out
-
-
-func _compute_offline_progress(saved_unix: int) -> void:
-	pending_offline_cash = 0
-	pending_offline_seconds = 0
-	if saved_unix <= 0:
-		return
-	var lumberjack_lvl: int = GameState.get_worker_level(&"lumberjack")
-	if lumberjack_lvl <= 0:
-		return
-	var now_unix: int = int(Time.get_unix_time_from_system())
-	var elapsed: int = clampi(now_unix - saved_unix, 0, MAX_OFFLINE_SECONDS)
-	if elapsed < 30:
-		return
-	var rate_per_sec: float = float(lumberjack_lvl) * 0.8 * GameState.get_sell_multiplier(false, false)
-	var earned: int = maxi(1, int(round(float(elapsed) * rate_per_sec)))
-	GameState.earn_cash(earned)
-	pending_offline_cash = earned
-	pending_offline_seconds = elapsed
 
 
 func _save_if_active() -> void:

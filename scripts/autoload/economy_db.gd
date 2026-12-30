@@ -313,27 +313,54 @@ const MACHINES: Dictionary = {
 	}
 }
 
-const WORKER_ORDER: Array[StringName] = [&"lumberjack", &"carrier", &"forester"]
+const WORKER_ORDER: Array[StringName] = [
+	&"lumberjack",
+	&"operator",
+	&"carrier",
+	&"warehouse_worker",
+	&"forester"
+]
 
 const WORKERS: Dictionary = {
 	&"lumberjack": {
-		"name": "Penebang Otomatis",
+		"name": "Logger (Penebang)",
+		"role_desc": "Menebang pohon 3D otomatis",
 		"base_cost": 90,
 		"cost_growth": 1.85,
 		"base_interval": 4.0,
 		"max_level": 8,
 		"sprite": "res://assets/sprites/worker_lumberjack.svg"
 	},
+	&"operator": {
+		"name": "Operator Mesin",
+		"role_desc": "+15% efisiensi semua mesin / lv",
+		"base_cost": 120,
+		"cost_growth": 1.82,
+		"base_interval": 2.0,
+		"max_level": 8,
+		"sprite": "res://assets/sprites/worker_lumberjack.svg"
+	},
 	&"carrier": {
-		"name": "Operator Angkut",
+		"name": "Transporter (Forklift)",
+		"role_desc": "Forklift 3D (+12% speed / lv)",
 		"base_cost": 65,
 		"cost_growth": 1.8,
 		"base_interval": 1.6,
 		"max_level": 8,
 		"sprite": "res://assets/sprites/worker_carrier.svg"
 	},
+	&"warehouse_worker": {
+		"name": "Warehouse Worker",
+		"role_desc": "+15% kecepatan muat & gudang / lv",
+		"base_cost": 100,
+		"cost_growth": 1.8,
+		"base_interval": 2.5,
+		"max_level": 8,
+		"sprite": "res://assets/sprites/worker_carrier.svg"
+	},
 	&"forester": {
-		"name": "Penanam Bibit",
+		"name": "Forester (Penanam)",
+		"role_desc": "Tanam bibit (+35% tumbuh / lv)",
 		"base_cost": 110,
 		"cost_growth": 1.85,
 		"base_interval": 3.5,
@@ -341,6 +368,147 @@ const WORKERS: Dictionary = {
 		"sprite": "res://assets/sprites/worker_forester.svg"
 	}
 }
+
+const MANAGER_ORDER: Array[StringName] = [
+	&"forest",
+	&"debarker",
+	&"sawmill",
+	&"planer",
+	&"workshop",
+	&"logistics"
+]
+
+const MANAGERS: Dictionary = {
+	&"forest": {
+		"name": "Bima (Mandor Hutan)",
+		"division": "Forest Camp",
+		"base_cash_cost": 150,
+		"base_gem_cost": 2,
+		"speed_bonus_per_level": 0.25,
+		"max_level": 5,
+		"sprite": "res://assets/sprites/worker_forester.svg"
+	},
+	&"debarker": {
+		"name": "Sari (Kepala Kupas)",
+		"division": "Debarker",
+		"base_cash_cost": 200,
+		"base_gem_cost": 3,
+		"speed_bonus_per_level": 0.30,
+		"max_level": 5,
+		"sprite": "res://assets/sprites/worker_lumberjack.svg"
+	},
+	&"sawmill": {
+		"name": "Andi (Ahli Gergaji)",
+		"division": "Sawmill",
+		"base_cash_cost": 280,
+		"base_gem_cost": 4,
+		"speed_bonus_per_level": 0.30,
+		"max_level": 5,
+		"sprite": "res://assets/sprites/worker_lumberjack.svg"
+	},
+	&"planer": {
+		"name": "Dina (Finishing)",
+		"division": "Planer",
+		"base_cash_cost": 360,
+		"base_gem_cost": 4,
+		"speed_bonus_per_level": 0.30,
+		"max_level": 5,
+		"sprite": "res://assets/sprites/worker_carrier.svg"
+	},
+	&"workshop": {
+		"name": "Raka (Pengrajin)",
+		"division": "Workshop",
+		"base_cash_cost": 450,
+		"base_gem_cost": 5,
+		"speed_bonus_per_level": 0.32,
+		"max_level": 5,
+		"sprite": "res://assets/sprites/worker_lumberjack.svg"
+	},
+	&"logistics": {
+		"name": "Tono (Logistik)",
+		"division": "Dock & Order",
+		"base_cash_cost": 500,
+		"base_gem_cost": 5,
+		"speed_bonus_per_level": 0.25,
+		"max_level": 5,
+		"sprite": "res://assets/sprites/worker_carrier.svg"
+	}
+}
+
+const ERA_ORDER: Array[StringName] = [&"early", &"mid", &"late", &"empire"]
+
+const ERAS: Dictionary = {
+	&"early": {
+		"name": "Early Game",
+		"min_lifetime": 0,
+		"min_rep": 0,
+		"reward_cash": 0,
+		"reward_gems": 0
+	},
+	&"mid": {
+		"name": "Mid Game",
+		"min_lifetime": 400,
+		"min_rep": 15,
+		"reward_cash": 120,
+		"reward_gems": 5
+	},
+	&"late": {
+		"name": "Late Game",
+		"min_lifetime": 2000,
+		"min_rep": 50,
+		"reward_cash": 400,
+		"reward_gems": 12
+	},
+	&"empire": {
+		"name": "Lumber Empire!",
+		"min_lifetime": 5000,
+		"min_rep": 100,
+		"reward_cash": 1000,
+		"reward_gems": 25
+	}
+}
+
+const ACHIEVEMENT_ORDER: Array[StringName] = [
+	&"first_log",
+	&"first_sale",
+	&"cash_500",
+	&"cash_5000",
+	&"sawmill_lv5",
+	&"toy_maker",
+	&"order_10",
+	&"zero_waste",
+	&"eco_hero",
+	&"team_5",
+	&"era_mid",
+	&"lumber_empire"
+]
+
+const ACHIEVEMENTS: Dictionary = {
+	&"first_log": {"name": "Penebang Pemula", "desc": "Tebang 5 pohon pertama", "metric": &"logs_chopped", "target": 5, "cash": 40, "xp": 25, "gems": 2},
+	&"first_sale": {"name": "Penjualan Pertama", "desc": "Raih pendapatan $100", "metric": &"lifetime_earned", "target": 100, "cash": 50, "xp": 30, "gems": 2},
+	&"cash_500": {"name": "Usaha Berkembang", "desc": "Raih pendapatan $500", "metric": &"lifetime_earned", "target": 500, "cash": 120, "xp": 50, "gems": 4},
+	&"cash_5000": {"name": "Juragan Kayu", "desc": "Raih pendapatan $5.000", "metric": &"lifetime_earned", "target": 5000, "cash": 500, "xp": 120, "gems": 10},
+	&"sawmill_lv5": {"name": "Gergaji Super", "desc": "Upgrade Sawmill ke Lv.5", "metric": &"sawmill_level", "target": 5, "cash": 200, "xp": 80, "gems": 6},
+	&"toy_maker": {"name": "Pengrajin Mainan", "desc": "Buat 10 produk di Workshop", "metric": &"items_crafted", "target": 10, "cash": 150, "xp": 60, "gems": 5},
+	&"order_10": {"name": "Raja Kontrak", "desc": "Selesaikan 10 pesanan pelanggan", "metric": &"orders_completed", "target": 10, "cash": 250, "xp": 100, "gems": 8},
+	&"zero_waste": {"name": "Zero-Waste Hero", "desc": "Olah 5 Briket atau MDF", "metric": &"byproducts_pressed", "target": 5, "cash": 140, "xp": 60, "gems": 5},
+	&"eco_hero": {"name": "Hutan Lestari", "desc": "Capai Reputasi ★50", "metric": &"reputation", "target": 50, "cash": 200, "xp": 80, "gems": 6},
+	&"team_5": {"name": "Tim Kompak", "desc": "Total level semua pekerja >= 5", "metric": &"total_worker_levels", "target": 5, "cash": 180, "xp": 70, "gems": 5},
+	&"era_mid": {"name": "Menuju Skala Besar", "desc": "Capai Company Level 5", "metric": &"company_level", "target": 5, "cash": 300, "xp": 100, "gems": 8},
+	&"lumber_empire": {"name": "Lumber Empire!", "desc": "Lakukan Ekspansi Cabang #1", "metric": &"prestige_count", "target": 1, "cash": 800, "xp": 200, "gems": 20}
+}
+
+const WAREHOUSE_BASE_CAPACITY: int = 60
+const WAREHOUSE_CAPACITY_PER_LEVEL: int = 25
+const WAREHOUSE_BASE_COST: int = 90
+const WAREHOUSE_COST_GROWTH: float = 1.72
+const PROFIT_BONUS_BASE_COST: int = 120
+const PROFIT_BONUS_COST_GROWTH: float = 1.8
+const PROFIT_BONUS_PER_LEVEL: float = 0.12
+const SPEED_BOOST_DURATION: float = 30.0
+const SPEED_BOOST_COOLDOWN: float = 60.0
+const SPEED_BOOST_MULTIPLIER: float = 2.0
+const ORDER_REROLL_COOLDOWN: float = 10.0
 
 const WEATHER_EVENTS: Dictionary = {
 	&"clear": {
@@ -464,3 +632,38 @@ func is_recipe_unlocked(product_id: StringName, rep: int, unlocked_zones: Array[
 	var min_rep: int = int(recipe.get("min_rep", 0))
 	var min_wood: StringName = StringName(String(recipe.get("min_wood", "pine")))
 	return rep >= min_rep and unlocked_zones.has(min_wood)
+
+
+func xp_for_level(level: int) -> int:
+	return int(round(60.0 * pow(1.42, max(0, level - 1))))
+
+
+func get_warehouse_capacity(level: int) -> int:
+	return WAREHOUSE_BASE_CAPACITY + max(0, level - 1) * WAREHOUSE_CAPACITY_PER_LEVEL
+
+
+func get_warehouse_upgrade_cost(current_level: int) -> int:
+	return int(round(float(WAREHOUSE_BASE_COST) * pow(WAREHOUSE_COST_GROWTH, max(0, current_level - 1))))
+
+
+func get_profit_bonus_cost(current_level: int) -> int:
+	return int(round(float(PROFIT_BONUS_BASE_COST) * pow(PROFIT_BONUS_COST_GROWTH, max(0, current_level - 1))))
+
+
+func get_manager_cash_cost(manager_id: StringName, current_level: int) -> int:
+	var info: Dictionary = MANAGERS.get(manager_id, {})
+	var base: float = float(info.get("base_cash_cost", 200))
+	return int(round(base * pow(2.1, max(0, current_level))))
+
+
+func get_manager_gem_cost(manager_id: StringName, current_level: int) -> int:
+	var info: Dictionary = MANAGERS.get(manager_id, {})
+	return int(info.get("base_gem_cost", 2)) + current_level * 2
+
+
+func get_production_rate_per_min(machine_id: StringName, level: int, speed_mult: float = 1.0) -> float:
+	var duration: float = get_machine_process_time(machine_id, level) / maxf(0.1, speed_mult)
+	if duration <= 0.0:
+		return 0.0
+	var output_qty: float = 2.0 if machine_id == &"sawmill" else 1.0
+	return (60.0 / duration) * output_qty

@@ -19,7 +19,12 @@ config/icon="res://icon.svg"
 
 EventBus="*res://scripts/autoload/event_bus.gd"
 EconomyDB="*res://scripts/autoload/economy_db.gd"
+WorkerManager="*res://scripts/autoload/worker_manager.gd"
+ProductionManager="*res://scripts/autoload/production_manager.gd"
+OrderManager="*res://scripts/autoload/order_manager.gd"
+AchievementManager="*res://scripts/autoload/achievement_manager.gd"
 GameState="*res://scripts/autoload/game_state.gd"
+IdleManager="*res://scripts/autoload/idle_manager.gd"
 SaveManager="*res://scripts/autoload/save_manager.gd"
 AudioManager="*res://scripts/autoload/audio_manager.gd"
 
