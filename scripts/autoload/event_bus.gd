@@ -26,6 +26,8 @@ signal production_cycle_completed(machine_id: StringName, item_id: StringName, c
 @warning_ignore("unused_signal")
 signal machine_upgraded(machine_id: StringName, level: int)
 @warning_ignore("unused_signal")
+signal machine_worker_upgraded(machine_id: StringName, level: int)
+@warning_ignore("unused_signal")
 signal worker_upgraded(worker_id: StringName, level: int)
 @warning_ignore("unused_signal")
 signal manager_upgraded(manager_id: StringName, level: int)

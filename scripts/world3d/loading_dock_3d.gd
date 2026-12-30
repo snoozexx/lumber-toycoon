@@ -13,6 +13,7 @@ const MeshFactory = preload("res://scripts/world3d/mesh_factory.gd")
 
 var is_dispatching: bool = false
 var auto_timer: float = 0.0
+var delivered_raw_logs: int = 0
 var _truck_node: Node3D = null
 var _last_visible_crates: int = -1
 
@@ -127,12 +128,23 @@ func _get_sellable_items() -> Array[StringName]:
 func _get_total_finished_products() -> int:
 	var total: int = 0
 	for item_id: StringName in _get_sellable_items():
-		total += GameState.get_item_count(item_id)
+		var cnt: int = GameState.get_item_count(item_id)
+		if item_id == &"raw_log":
+			cnt = mini(cnt, delivered_raw_logs)
+		total += cnt
 	return total
+
+
+func receive_raw_logs(count: int) -> void:
+	delivered_raw_logs += maxi(0, count)
+	_last_visible_crates = -1
+	_refresh_cargo_stack()
 
 
 func _get_surplus_for_sale(item_id: StringName) -> int:
 	var have: int = GameState.get_item_count(item_id)
+	if item_id == &"raw_log":
+		have = mini(have, delivered_raw_logs)
 	var reserved: int = GameState.get_reserved_count(item_id)
 	return maxi(0, have - reserved)
 
@@ -152,8 +164,12 @@ func _dispatch_truck(force_all: bool = false) -> void:
 		if loaded_count >= max_load:
 			break
 		var available: int = GameState.get_item_count(item_id) if force_all else _get_surplus_for_sale(item_id)
+		if item_id == &"raw_log" and not force_all:
+			available = mini(available, delivered_raw_logs)
 		if available > 0:
 			var take: int = mini(available, max_load - loaded_count)
+			if item_id == &"raw_log":
+				delivered_raw_logs = maxi(0, delivered_raw_logs - take)
 			total_earned += GameState.sell_item(item_id, take)
 			loaded_count += take
 

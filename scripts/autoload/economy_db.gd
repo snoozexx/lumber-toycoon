@@ -254,6 +254,7 @@ const MACHINES: Dictionary = {
 		"name": "Debarker (Kupas)",
 		"base_time": 2.0,
 		"unlock_cost": 15,
+		"worker_cost": 10,
 		"requires": &"",
 		"base_cost": 40,
 		"cost_growth": 1.7,
@@ -265,6 +266,7 @@ const MACHINES: Dictionary = {
 		"name": "Sawmill (Belah)",
 		"base_time": 2.5,
 		"unlock_cost": 45,
+		"worker_cost": 20,
 		"requires": &"debarker",
 		"base_cost": 60,
 		"cost_growth": 1.72,
@@ -276,6 +278,7 @@ const MACHINES: Dictionary = {
 		"name": "Planer (Halus)",
 		"base_time": 2.0,
 		"unlock_cost": 110,
+		"worker_cost": 35,
 		"requires": &"sawmill",
 		"base_cost": 75,
 		"cost_growth": 1.72,
@@ -287,6 +290,7 @@ const MACHINES: Dictionary = {
 		"name": "Workshop Rakit",
 		"base_time": 3.0,
 		"unlock_cost": 220,
+		"worker_cost": 60,
 		"requires": &"planer",
 		"base_cost": 100,
 		"cost_growth": 1.75,
@@ -298,6 +302,7 @@ const MACHINES: Dictionary = {
 		"name": "Steam Boiler",
 		"base_time": 15.0,
 		"unlock_cost": 160,
+		"worker_cost": 30,
 		"requires": &"debarker",
 		"base_cost": 80,
 		"cost_growth": 1.8,
@@ -309,6 +314,7 @@ const MACHINES: Dictionary = {
 		"name": "Press MDF",
 		"base_time": 3.5,
 		"unlock_cost": 240,
+		"worker_cost": 45,
 		"requires": &"sawmill",
 		"base_cost": 95,
 		"cost_growth": 1.75,
@@ -357,8 +363,8 @@ const WORKERS: Dictionary = {
 		"sprite": "res://assets/sprites/worker_lumberjack.svg"
 	},
 	&"carrier": {
-		"name": "Transporter (Forklift)",
-		"role_desc": "Forklift 3D (+12% speed / lv)",
+		"name": "Truk Kayu (Log Hauler)",
+		"role_desc": "Angkut kayu dari tepi jalan ke pabrik",
 		"base_cost": 65,
 		"cost_growth": 1.8,
 		"base_interval": 1.6,
@@ -597,6 +603,12 @@ func get_machine_unlock_cost(machine_id: StringName) -> int:
 func get_machine_requirement(machine_id: StringName) -> StringName:
 	var info: Dictionary = MACHINES.get(machine_id, {})
 	return StringName(String(info.get("requires", "")))
+
+
+func get_machine_worker_cost(machine_id: StringName, current_level: int) -> int:
+	var info: Dictionary = MACHINES.get(machine_id, {})
+	var base: float = float(info.get("worker_cost", 20))
+	return int(round(base * pow(1.75, max(0, current_level))))
 
 
 func get_machine_upgrade_cost(machine_id: StringName, current_level: int) -> int:

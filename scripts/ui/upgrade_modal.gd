@@ -1,7 +1,9 @@
 extends Control
 
-## PRD 4.1 Upgrade Popup Modal: shows Level X -> Y, before -> after / min speed,
-## buffer capacity, live status, big yellow Upgrade button, and quick Boost 2x button.
+## PRD 4.1 Build & Upgrade Popup Modal:
+## - Lv.0: Construction mode ("Bangun Mesin")
+## - Built: Shows Level X -> Y, before -> after / min speed, buffer capacity,
+##   dedicated per-machine Worker hire/upgrade row, manual feed button, Boost 2x, and Upgrade!
 
 signal closed()
 
@@ -17,11 +19,16 @@ const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 @onready var speed_label: Label = $Center/Card/VBox/HeroRow/StatsBox/SpeedLabel
 @onready var buffer_label: Label = $Center/Card/VBox/HeroRow/StatsBox/BufferLabel
 @onready var status_label: Label = $Center/Card/VBox/StatusLabel
+@onready var worker_row: HBoxContainer = $Center/Card/VBox/WorkerRow
+@onready var worker_label: Label = $Center/Card/VBox/WorkerRow/WorkerLabel
+@onready var hire_worker_btn: Button = $Center/Card/VBox/WorkerRow/HireWorkerBtn
+@onready var manual_feed_btn: Button = $Center/Card/VBox/Buttons/ManualFeedBtn
 @onready var boost_btn: Button = $Center/Card/VBox/Buttons/BoostBtn
 @onready var upgrade_btn: Button = $Center/Card/VBox/Buttons/UpgradeBtn
 
 var _machine_id: StringName = &"sawmill"
 var _boost_callback: Callable = Callable()
+var _manual_feed_callback: Callable = Callable()
 
 const MACHINE_COLORS: Dictionary = {
 	&"axe": Color("#78716c"),
@@ -57,6 +64,8 @@ func _ready() -> void:
 	)
 	upgrade_btn.pressed.connect(_on_upgrade_pressed)
 	boost_btn.pressed.connect(_on_boost_pressed)
+	hire_worker_btn.pressed.connect(_on_hire_worker_pressed)
+	manual_feed_btn.pressed.connect(_on_manual_feed_pressed)
 
 	EventBus.cash_changed.connect(func(_v: int) -> void:
 		if visible:
@@ -66,8 +75,12 @@ func _ready() -> void:
 		if visible and mid == _machine_id:
 			_refresh()
 	)
+	EventBus.machine_worker_upgraded.connect(func(mid: StringName, _l: int) -> void:
+		if visible and mid == _machine_id:
+			_refresh()
+	)
 	EventBus.inventory_changed.connect(func(_id: StringName, _c: int) -> void:
-		if visible and _machine_id == &"boiler":
+		if visible:
 			_refresh()
 	)
 	EventBus.boiler_boost_changed.connect(func(_a: bool, _rem: float, _dur: float) -> void:
@@ -76,9 +89,10 @@ func _ready() -> void:
 	)
 
 
-func open_for_machine(machine_id: StringName, boost_cb: Callable = Callable()) -> void:
+func open_for_machine(machine_id: StringName, boost_cb: Callable = Callable(), feed_cb: Callable = Callable()) -> void:
 	_machine_id = machine_id
 	_boost_callback = boost_cb
+	_manual_feed_callback = feed_cb
 	visible = true
 	_refresh()
 
@@ -102,6 +116,7 @@ func _refresh() -> void:
 	var is_max: bool = lvl >= max_lvl
 	var cost: int = EconomyDB.get_machine_upgrade_cost(_machine_id, lvl)
 	var m_name: String = String(info.get("name", _machine_id))
+	var has_station_worker_slot: bool = GameState.STATION_WORKER_MACHINES.has(_machine_id)
 
 	title_label.text = ("Bangun %s" % m_name) if is_unbuilt else ("%s Upgrade" % m_name)
 	var badge_bg: StyleBoxFlat = StyleBoxFlat.new()
@@ -156,6 +171,9 @@ func _refresh() -> void:
 		else:
 			status_label.text = "Status: Terkunci — Bangun %s dahulu" % req_name
 			status_label.add_theme_color_override("font_color", Color("#b45309"))
+	elif has_station_worker_slot and not GameState.has_machine_worker(_machine_id):
+		status_label.text = "Status: Butuh Pekerja untuk mengangkat kayu ke mesin!"
+		status_label.add_theme_color_override("font_color", Color("#0369a1"))
 	elif _machine_id == &"boiler":
 		if GameState.boiler_timer > 0.0:
 			status_label.text = "Status: Steam Overdrive Aktif (%.0fs)" % GameState.boiler_timer
@@ -167,11 +185,38 @@ func _refresh() -> void:
 		status_label.text = "Status: ! GUDANG PENUH — Jual stok / upgrade gudang"
 		status_label.add_theme_color_override("font_color", Color("#dc2626"))
 	elif st == ProductionManager.STATUS_WAIT_INPUT:
-		status_label.text = "Status: Menunggu Bahan Baku"
+		status_label.text = "Status: Menunggu kayu di tumpukan mesin"
 		status_label.add_theme_color_override("font_color", Color("#b45309"))
 	else:
 		status_label.text = "Status: Berjalan Normal"
 		status_label.add_theme_color_override("font_color", Color("#15803d"))
+
+	# Dedicated per-machine Worker section
+	worker_row.visible = (not is_unbuilt) and has_station_worker_slot
+	if worker_row.visible:
+		var w_lvl: int = GameState.get_machine_worker_level(_machine_id)
+		var w_cost: int = EconomyDB.get_machine_worker_cost(_machine_id, w_lvl)
+		if w_lvl <= 0:
+			worker_label.text = "Pekerja Mesin: Belum Ada"
+			hire_worker_btn.text = "Rekrut Pekerja ($%d)" % w_cost
+			hire_worker_btn.disabled = GameState.cash < w_cost
+			UiTheme.style_button(hire_worker_btn, Color("#16a34a"))
+		elif w_lvl >= 5:
+			worker_label.text = "Pekerja Mesin: Lv.5 (MAX)"
+			hire_worker_btn.text = "PEKERJA MAX"
+			hire_worker_btn.disabled = true
+			UiTheme.style_button(hire_worker_btn, Color("#94a3b8"))
+		else:
+			worker_label.text = "Pekerja Mesin: Lv.%d → %d (Lebih Cepat)" % [w_lvl, w_lvl + 1]
+			hire_worker_btn.text = "Latih Pekerja ($%d)" % w_cost
+			hire_worker_btn.disabled = GameState.cash < w_cost
+			UiTheme.style_button(hire_worker_btn, Color("#7c3aed"))
+
+	# Manual feed button lets player operate built machine by hand while worker not hired
+	manual_feed_btn.visible = (not is_unbuilt) and has_station_worker_slot and _machine_id != &"boiler" and not GameState.has_machine_worker(_machine_id)
+	if manual_feed_btn.visible:
+		manual_feed_btn.text = "Muat 1 Kayu"
+		UiTheme.style_button(manual_feed_btn, Color("#d97706"))
 
 	if is_unbuilt:
 		boost_btn.visible = false
@@ -213,6 +258,19 @@ func _refresh() -> void:
 
 func _on_upgrade_pressed() -> void:
 	if GameState.upgrade_machine(_machine_id):
+		_refresh()
+
+
+func _on_hire_worker_pressed() -> void:
+	if GameState.upgrade_machine_worker(_machine_id):
+		_refresh()
+
+
+func _on_manual_feed_pressed() -> void:
+	if _manual_feed_callback.is_valid():
+		var ok: bool = bool(_manual_feed_callback.call(_machine_id))
+		if not ok:
+			EventBus.toast_requested.emit("Belum ada kayu di tumpukan mesin!", Color("#fbbf24"))
 		_refresh()
 
 

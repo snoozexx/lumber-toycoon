@@ -4,9 +4,12 @@ extends Node
 ## Tracks 4 currencies (Cash, Wood inventory, Gems, XP Level), boosts, era,
 ## stats, and delegates specialized logic to modular manager autoloads.
 
-const SAVE_VERSION: int = 3
+const SAVE_VERSION: int = 4
 const MAX_ACTIVE_ORDERS: int = 3
 const STARTER_MACHINES: Array[StringName] = [&"axe", &"truck"]
+const STATION_WORKER_MACHINES: Array[StringName] = [
+	&"debarker", &"sawmill", &"planer", &"workshop", &"boiler", &"sawdust_press"
+]
 
 var cash: int = 0
 var lifetime_earned: int = 0
@@ -27,6 +30,7 @@ var active_recipe: StringName = &"crate"
 
 var inventory: Dictionary = {}
 var machine_levels: Dictionary = {}
+var machine_worker_levels: Dictionary = {}
 var worker_levels: Dictionary = {}
 var stats: Dictionary = {}
 
@@ -114,9 +118,13 @@ func reset_state(keep_prestige: bool) -> void:
 	for machine_id: StringName in EconomyDB.MACHINE_ORDER:
 		machine_levels[machine_id] = 1 if STARTER_MACHINES.has(machine_id) else 0
 
+	machine_worker_levels.clear()
+	for machine_id: StringName in STATION_WORKER_MACHINES:
+		machine_worker_levels[machine_id] = 0
+
 	worker_levels.clear()
 	for worker_id: StringName in EconomyDB.WORKER_ORDER:
-		worker_levels[worker_id] = 1 if worker_id == &"lumberjack" else 0
+		worker_levels[worker_id] = 1 if (worker_id == &"lumberjack" or worker_id == &"carrier") else 0
 
 	if not keep_prestige:
 		stats = {
@@ -298,6 +306,39 @@ func is_machine_unlockable(machine_id: StringName) -> bool:
 	if req == &"":
 		return true
 	return is_machine_built(req)
+
+
+func get_machine_worker_level(machine_id: StringName) -> int:
+	return int(machine_worker_levels.get(machine_id, 0))
+
+
+func has_machine_worker(machine_id: StringName) -> bool:
+	return get_machine_worker_level(machine_id) >= 1
+
+
+func upgrade_machine_worker(machine_id: StringName) -> bool:
+	if not STATION_WORKER_MACHINES.has(machine_id):
+		return false
+	if not is_machine_built(machine_id):
+		EventBus.toast_requested.emit("Bangun mesin terlebih dahulu!", Color("#fbbf24"))
+		return false
+	var current: int = get_machine_worker_level(machine_id)
+	if current >= 5:
+		return false
+	var cost: int = EconomyDB.get_machine_worker_cost(machine_id, current)
+	if not try_spend(cost):
+		return false
+	var next_lvl: int = current + 1
+	machine_worker_levels[machine_id] = next_lvl
+	add_xp(12 + next_lvl * 3)
+	var m_name: String = String(EconomyDB.MACHINES.get(machine_id, {}).get("name", machine_id))
+	EventBus.machine_worker_upgraded.emit(machine_id, next_lvl)
+	EventBus.toast_requested.emit(
+		("Pekerja %s direkrut!" % m_name) if current == 0 else ("Pekerja %s naik ke Lv.%d!" % [m_name, next_lvl]),
+		Color("#4ade80")
+	)
+	EventBus.play_sfx.emit(&"upgrade")
+	return true
 
 
 func get_worker_level(worker_id: StringName) -> int:
@@ -593,6 +634,10 @@ func to_dict() -> Dictionary:
 	for k in machine_levels.keys():
 		mach_out[String(k)] = int(machine_levels[k])
 
+	var mwork_out: Dictionary = {}
+	for k in machine_worker_levels.keys():
+		mwork_out[String(k)] = int(machine_worker_levels[k])
+
 	var work_out: Dictionary = {}
 	for k in worker_levels.keys():
 		work_out[String(k)] = int(worker_levels[k])
@@ -635,6 +680,7 @@ func to_dict() -> Dictionary:
 		"active_recipe": String(active_recipe),
 		"inventory": inv_out,
 		"machine_levels": mach_out,
+		"machine_worker_levels": mwork_out,
 		"worker_levels": work_out,
 		"stats": stats.duplicate(),
 		"managers": WorkerManager.to_dict(),
@@ -688,9 +734,13 @@ func from_dict(data: Dictionary) -> void:
 		var default_lvl: int = 1 if STARTER_MACHINES.has(machine_id) else 0
 		machine_levels[machine_id] = maxi(default_lvl, int(mach_in.get(String(machine_id), default_lvl)))
 
+	var mwork_in: Dictionary = data.get("machine_worker_levels", {})
+	for machine_id: StringName in STATION_WORKER_MACHINES:
+		machine_worker_levels[machine_id] = maxi(0, int(mwork_in.get(String(machine_id), 0)))
+
 	var work_in: Dictionary = data.get("worker_levels", {})
 	for worker_id: StringName in EconomyDB.WORKER_ORDER:
-		var default_lvl: int = 1 if worker_id == &"lumberjack" else 0
+		var default_lvl: int = 1 if (worker_id == &"lumberjack" or worker_id == &"carrier") else 0
 		worker_levels[worker_id] = maxi(default_lvl, int(work_in.get(String(worker_id), default_lvl)))
 
 	var stats_in: Dictionary = data.get("stats", {})

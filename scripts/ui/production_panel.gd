@@ -41,6 +41,10 @@ func _ready() -> void:
 		if visible:
 			_rebuild()
 	)
+	EventBus.machine_worker_upgraded.connect(func(_id: StringName, _l: int) -> void:
+		if visible:
+			_rebuild()
+	)
 	EventBus.manager_upgraded.connect(func(_id: StringName, _l: int) -> void:
 		if visible:
 			_rebuild()
@@ -125,6 +129,9 @@ func _rebuild() -> void:
 			else:
 				st_lbl.text = "Butuh %s" % req_name
 				st_lbl.add_theme_color_override("font_color", Color("#b45309"))
+		elif GameState.STATION_WORKER_MACHINES.has(mid) and not GameState.has_machine_worker(mid):
+			st_lbl.text = "! Butuh Pekerja ($%d)" % EconomyDB.get_machine_worker_cost(mid, 0)
+			st_lbl.add_theme_color_override("font_color", Color("#0369a1"))
 		elif mid == &"boiler":
 			st_lbl.text = "Steam Aktif" if GameState.boiler_timer > 0.0 else "Siap Overdrive"
 			st_lbl.add_theme_color_override("font_color", Color("#ea580c"))

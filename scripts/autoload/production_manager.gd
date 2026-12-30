@@ -5,6 +5,7 @@ extends Node
 
 const STATUS_OK: StringName = &"ok"
 const STATUS_WAIT_INPUT: StringName = &"wait_input"
+const STATUS_WAIT_WORKER: StringName = &"wait_worker"
 const STATUS_WAREHOUSE_FULL: StringName = &"warehouse_full"
 const STATUS_NOT_BUILT: StringName = &"not_built"
 

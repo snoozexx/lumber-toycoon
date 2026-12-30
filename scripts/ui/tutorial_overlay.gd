@@ -10,15 +10,15 @@ const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 const STEPS: Array[Dictionary] = [
 	{
 		"title": "1/7 • Selamat Datang!",
-		"body": "Pabrik Lumber Toycoon kamu sudah berjalan! Lihat Logger 3D di hutan yang langsung menebang pohon secara otomatis."
+		"body": "Penebang di hutan barat menebang pohon dan menumpuk kayu di tepi jalan. Truk Kayu oranye mengangkutnya ke pabrik secara otomatis!"
 	},
 	{
 		"title": "2/7 • Bangun Pabrik Bertahap",
-		"body": "Di awal, truk menjual kayu mentah langsung dari hutan. Klik lahan konstruksi atau menu Produksi untuk membangun Debarker → Sawmill → Planer → Workshop satu per satu!"
+		"body": "Klik lahan konstruksi atau menu Produksi untuk membangun Debarker → Sawmill → Planer → Workshop satu per satu."
 	},
 	{
-		"title": "3/7 • Upgrade & Boost Mesin",
-		"body": "Setelah mesin dibangun, klik mesin 3D atau buka menu Produksi untuk melihat kecepatan /menit, menaikkan level, atau mengaktifkan Boost 2×!"
+		"title": "3/7 • Pekerja di Tiap Mesin",
+		"body": "Setiap mesin butuh pekerjanya sendiri untuk mengangkat kayu dari tumpukan ke mesin! Klik mesin untuk Muat 1 Kayu manual atau Rekrut Pekerja."
 	},
 	{
 		"title": "4/7 • Penjualan & Uang",

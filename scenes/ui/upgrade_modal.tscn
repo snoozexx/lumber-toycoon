@@ -32,13 +32,13 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="Card" type="PanelContainer" parent="Center"]
-custom_minimum_size = Vector2(440, 260)
+custom_minimum_size = Vector2(468, 300)
 layout_mode = 2
 mouse_filter = 0
 
 [node name="VBox" type="VBoxContainer" parent="Center/Card"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 
 [node name="Header" type="HBoxContainer" parent="Center/Card/VBox"]
 layout_mode = 2
@@ -62,7 +62,7 @@ layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="IconBadge" type="PanelContainer" parent="Center/Card/VBox/HeroRow"]
-custom_minimum_size = Vector2(88, 88)
+custom_minimum_size = Vector2(86, 86)
 layout_mode = 2
 
 [node name="IconLabel" type="Label" parent="Center/Card/VBox/HeroRow/IconBadge"]
@@ -76,7 +76,7 @@ vertical_alignment = 1
 [node name="StatsBox" type="VBoxContainer" parent="Center/Card/VBox/HeroRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 6
+theme_override_constants/separation = 5
 alignment = 1
 
 [node name="LevelLabel" type="Label" parent="Center/Card/VBox/HeroRow/StatsBox"]
@@ -104,16 +104,44 @@ theme_override_font_sizes/font_size = 13
 text = "Status: Berjalan Normal"
 horizontal_alignment = 1
 
-[node name="Buttons" type="HBoxContainer" parent="Center/Card/VBox"]
+[node name="WorkerRow" type="HBoxContainer" parent="Center/Card/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="BoostBtn" type="Button" parent="Center/Card/VBox/Buttons"]
-custom_minimum_size = Vector2(142, 42)
+[node name="WorkerLabel" type="Label" parent="Center/Card/VBox/WorkerRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.24, 0.17, 0.11, 1)
+theme_override_font_sizes/font_size = 13
+text = "Pekerja Mesin: Belum Ada"
+
+[node name="HireWorkerBtn" type="Button" parent="Center/Card/VBox/WorkerRow"]
+custom_minimum_size = Vector2(180, 34)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 12
+text = "Rekrut Pekerja ($10)"
+
+[node name="Buttons" type="HBoxContainer" parent="Center/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ManualFeedBtn" type="Button" parent="Center/Card/VBox/Buttons"]
+visible = false
+custom_minimum_size = Vector2(138, 42)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 12
+text = "Muat 1 Kayu"
+
+[node name="BoostBtn" type="Button" parent="Center/Card/VBox/Buttons"]
+custom_minimum_size = Vector2(130, 42)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 13
 text = "Boost 2× (3s)"
 
 [node name="UpgradeBtn" type="Button" parent="Center/Card/VBox/Buttons"]
@@ -122,5 +150,5 @@ layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 15
 text = "$60   Upgrade"

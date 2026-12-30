@@ -7,12 +7,13 @@ extends Node3D
 const TREE_SCENE: PackedScene = preload("res://scenes/world3d/tree_spot_3d.tscn")
 const MACHINE_SCENE: PackedScene = preload("res://scenes/world3d/machine_station_3d.tscn")
 const DOCK_SCENE: PackedScene = preload("res://scenes/world3d/loading_dock_3d.tscn")
+const LOG_TRUCK_SCENE: PackedScene = preload("res://scenes/world3d/log_carrier_truck_3d.tscn")
 const WOOD_ITEM_SCENE: PackedScene = preload("res://scenes/world3d/wood_item_3d.tscn")
 const WORKER_SCENE: PackedScene = preload("res://scenes/world3d/worker_3d.tscn")
 const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 
 const BELT_Y: float = 0.86
-const VISUAL_WORKER_ROLES: Array[StringName] = [&"lumberjack", &"carrier", &"forester"]
+const VISUAL_WORKER_ROLES: Array[StringName] = [&"lumberjack", &"forester"]
 
 @onready var island: Node3D = $SawmillIsland
 @onready var actors_root: Node3D = $Actors
@@ -67,10 +68,11 @@ var _iso_camera_rig: Node3D = null
 var _trees: Array[Node3D] = []
 var _machines: Dictionary = {}
 var _loading_dock: Node3D = null
+var _log_truck: Node3D = null
 var _machine_labels: Dictionary = {}
 var _machine_bars: Dictionary = {}
 var _tree_bars: Array[ProgressBar] = []
-var _spawned_workers: Dictionary = {&"lumberjack": 0, &"carrier": 0, &"forester": 0}
+var _spawned_workers: Dictionary = {&"lumberjack": 0, &"forester": 0}
 var _active_tab: StringName = &""
 var _toast_tween: Tween = null
 var _weather_cooldown: float = 55.0
@@ -88,10 +90,13 @@ func _ready() -> void:
 	_iso_camera_rig = island.get_node("IsoCamera") as Node3D
 	_camera = _iso_camera_rig.get_node("PitchPivot/Camera3D") as Camera3D
 
-	# Ensure at least 1 active 3D lumberjack chops automatically even on older saves
+	# Ensure at least 1 active 3D lumberjack & 1 log carrier truck exist even on older saves
 	if GameState.get_worker_level(&"lumberjack") < 1:
 		GameState.worker_levels[&"lumberjack"] = 1
 		EventBus.worker_upgraded.emit(&"lumberjack", 1)
+	if GameState.get_worker_level(&"carrier") < 1:
+		GameState.worker_levels[&"carrier"] = 1
+		EventBus.worker_upgraded.emit(&"carrier", 1)
 
 	var env_node: WorldEnvironment = island.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if env_node:
@@ -108,6 +113,8 @@ func _ready() -> void:
 	_spawn_trees()
 	_spawn_machines()
 	_spawn_dock()
+	_spawn_log_truck()
+	_seed_existing_piles()
 	_sync_workers()
 
 	toast_panel.visible = false
@@ -208,13 +215,20 @@ func _start_onboarding_or_offline() -> void:
 
 
 func _open_upgrade_modal(machine_id: StringName) -> void:
-	upgrade_modal.call("open_for_machine", machine_id, Callable(self, "_boost_machine"))
+	upgrade_modal.call("open_for_machine", machine_id, Callable(self, "_boost_machine"), Callable(self, "_manual_feed_machine"))
 
 
 func _boost_machine(machine_id: StringName) -> void:
 	var m: Node3D = _machines.get(machine_id) as Node3D
 	if m and m.has_method("apply_manual_boost"):
 		m.call("apply_manual_boost", 3.0)
+
+
+func _manual_feed_machine(machine_id: StringName) -> bool:
+	var m: Node3D = _machines.get(machine_id) as Node3D
+	if m and m.has_method("manual_feed_one"):
+		return bool(m.call("manual_feed_one"))
+	return false
 
 
 func _remove_preview_truck() -> void:
@@ -303,6 +317,46 @@ func _spawn_dock() -> void:
 	_machine_bars[&"loading_dock"] = bar
 
 
+func _spawn_log_truck() -> void:
+	var yard_pos: Vector3 = island.get("LOG_YARD_POS")
+	var drop_pos: Vector3 = island.get("FACTORY_DROP_POS")
+	var dock_drop: Vector3 = Vector3(_loading_dock.global_position.x - 3.0, yard_pos.y, yard_pos.z)
+	_log_truck = LOG_TRUCK_SCENE.instantiate() as Node3D
+	actors_root.add_child(_log_truck)
+	_log_truck.call("setup", yard_pos, drop_pos, dock_drop)
+	_log_truck.connect("logs_delivered", _on_truck_delivered_logs)
+
+	var y_badge: Label = _create_world_badge("Tumpukan Jalan: 0 log")
+	world_ui_layer.add_child(y_badge)
+	_machine_labels[&"log_yard"] = y_badge
+
+
+func _seed_existing_piles() -> void:
+	if _log_truck:
+		_log_truck.call("reset_yard", GameState.get_item_count(&"raw_log"))
+	var seed_map: Dictionary = {
+		&"sawmill": &"debarked_log",
+		&"planer": &"rough_plank",
+		&"workshop": &"smooth_plank",
+		&"boiler": &"bark",
+		&"sawdust_press": &"sawdust"
+	}
+	for mid: StringName in seed_map.keys():
+		if GameState.is_machine_built(mid) and _machines.has(mid):
+			var qty: int = GameState.get_item_count(seed_map[mid])
+			if qty > 0:
+				_machines[mid].call("add_staged_input", qty)
+
+
+func _on_truck_delivered_logs(count: int, to_debarker: bool) -> void:
+	if to_debarker and GameState.is_machine_built(&"debarker"):
+		_machines[&"debarker"].call("add_staged_input", count)
+		EventBus.play_sfx.emit(&"click")
+	elif _loading_dock:
+		_loading_dock.call("receive_raw_logs", count)
+		EventBus.play_sfx.emit(&"click")
+
+
 func _process(delta: float) -> void:
 	_tick_weather_scheduler(delta)
 	if not _camera:
@@ -325,6 +379,8 @@ func _process(delta: float) -> void:
 				badge.modulate = Color("#86efac")
 			else:
 				badge.modulate = Color("#fde68a")
+		elif not GameState.has_machine_worker(mid):
+			badge.modulate = Color("#7dd3fc")
 		elif mid == &"boiler":
 			badge.modulate = Color("#fed7aa") if GameState.boiler_timer > 0.0 else Color.WHITE
 		elif st == ProductionManager.STATUS_WAREHOUSE_FULL:
@@ -348,6 +404,14 @@ func _process(delta: float) -> void:
 		d_bar.value = float(_loading_dock.call("get_progress_ratio")) * 100.0
 		d_bar.visible = d_bar.value > 0.5
 		d_bar.position = dp - Vector2(d_bar.size.x * 0.5, 2.0)
+
+	if _log_truck:
+		var yard_pos: Vector3 = island.get("LOG_YARD_POS")
+		var yp: Vector2 = _camera.unproject_position(yard_pos + Vector3(-1.0, 2.1, -0.5))
+		var y_badge: Label = _machine_labels[&"log_yard"]
+		y_badge.text = String(_log_truck.call("get_status_text"))
+		y_badge.modulate = Color("#fed7aa")
+		y_badge.position = yp - Vector2(y_badge.size.x * 0.5, 16.0)
 
 	for i in range(_trees.size()):
 		var t: Node3D = _trees[i]
@@ -381,16 +445,11 @@ func _spawn_traveling_item(item_id: StringName, points: Array[Vector3], duration
 
 func _on_log_harvested(origin_pos: Vector3, _tier_id: StringName) -> void:
 	GameState.add_item(&"raw_log", 1)
-	if not GameState.is_machine_built(&"debarker"):
-		var dock_dest: Vector3 = Vector3(_loading_dock.global_position.x, BELT_Y, _loading_dock.global_position.z)
-		_spawn_traveling_item(&"raw_log", [origin_pos, dock_dest], 1.15, Callable())
-		return
-	var debarker: Node3D = _machines[&"debarker"]
-	var entry: Vector3 = Vector3(-5.2, BELT_Y, -0.2)
-	var dest: Vector3 = Vector3(debarker.global_position.x, BELT_Y, debarker.global_position.z)
-	_spawn_traveling_item(&"raw_log", [origin_pos, entry, dest], 0.95, func() -> void:
-		debarker.call("enqueue_item", &"raw_log", 1)
-	)
+	if _log_truck:
+		var yard_dest: Vector3 = Vector3(_log_truck.call("get_yard_drop_pos"))
+		_spawn_traveling_item(&"raw_log", [origin_pos, yard_dest], 0.95, func() -> void:
+			_log_truck.call("add_yard_log", 1)
+		)
 
 
 func _on_debarker_output(source_pos: Vector3, item_id: StringName, _count: int) -> void:
@@ -399,7 +458,7 @@ func _on_debarker_output(source_pos: Vector3, item_id: StringName, _count: int) 
 		_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dock_dest], 1.0, Callable())
 		return
 	var sawmill: Node3D = _machines[&"sawmill"]
-	var dest: Vector3 = Vector3(sawmill.global_position.x, BELT_Y, sawmill.global_position.z)
+	var dest: Vector3 = Vector3(sawmill.call("get_input_pile_world_pos"))
 	_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.72, func() -> void:
 		sawmill.call("enqueue_item", item_id, 1)
 	)
@@ -409,20 +468,20 @@ func _on_debarker_byproduct(source_pos: Vector3, item_id: StringName, _count: in
 	if not GameState.is_machine_built(&"boiler"):
 		return
 	var boiler: Node3D = _machines[&"boiler"]
-	var dest: Vector3 = Vector3(boiler.global_position.x, BELT_Y, boiler.global_position.z)
+	var dest: Vector3 = Vector3(boiler.call("get_input_pile_world_pos"))
 	_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.85, func() -> void:
 		boiler.call("enqueue_item", item_id, 1)
 	)
 
 
 func _on_sawmill_output(source_pos: Vector3, item_id: StringName, count: int) -> void:
-	var target_node: Node3D = _machines[&"planer"] if GameState.is_machine_built(&"planer") else _loading_dock
-	var dest: Vector3 = Vector3(target_node.global_position.x, BELT_Y, target_node.global_position.z)
-	var enqueue_on_arrive: bool = GameState.is_machine_built(&"planer")
+	var to_planer: bool = GameState.is_machine_built(&"planer")
+	var target_node: Node3D = _machines[&"planer"] if to_planer else _loading_dock
+	var dest: Vector3 = Vector3(target_node.call("get_input_pile_world_pos")) if to_planer else Vector3(target_node.global_position.x, BELT_Y, target_node.global_position.z)
 	for i in range(count):
 		var timer: SceneTreeTimer = get_tree().create_timer(float(i) * 0.2)
 		timer.timeout.connect(func() -> void:
-			if enqueue_on_arrive:
+			if to_planer:
 				_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.72, func() -> void:
 					target_node.call("enqueue_item", item_id, 1)
 				)
@@ -435,7 +494,7 @@ func _on_sawmill_byproduct(source_pos: Vector3, item_id: StringName, _count: int
 	if not GameState.is_machine_built(&"sawdust_press"):
 		return
 	var press: Node3D = _machines[&"sawdust_press"]
-	var dest: Vector3 = Vector3(press.global_position.x, BELT_Y, press.global_position.z)
+	var dest: Vector3 = Vector3(press.call("get_input_pile_world_pos"))
 	_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.85, func() -> void:
 		press.call("enqueue_item", item_id, 1)
 	)
@@ -447,7 +506,7 @@ func _on_planer_output(source_pos: Vector3, item_id: StringName, _count: int) ->
 		_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dock_dest], 0.85, Callable())
 		return
 	var ws: Node3D = _machines[&"workshop"]
-	var dest: Vector3 = Vector3(ws.global_position.x, BELT_Y, ws.global_position.z)
+	var dest: Vector3 = Vector3(ws.call("get_input_pile_world_pos"))
 	_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), dest], 0.72, func() -> void:
 		ws.call("enqueue_item", item_id, 1)
 	)
@@ -460,7 +519,7 @@ func _on_mdf_output(source_pos: Vector3, item_id: StringName, _count: int) -> vo
 		return
 	var ws: Node3D = _machines[&"workshop"]
 	var corner: Vector3 = Vector3(ws.global_position.x, BELT_Y, source_pos.z)
-	var dest: Vector3 = Vector3(ws.global_position.x, BELT_Y, ws.global_position.z)
+	var dest: Vector3 = Vector3(ws.call("get_input_pile_world_pos"))
 	_spawn_traveling_item(item_id, [Vector3(source_pos.x, BELT_Y, source_pos.z), corner, dest], 1.15, func() -> void:
 		ws.call("enqueue_item", item_id, 1)
 	)
@@ -538,7 +597,7 @@ func _refresh_dock_tabs() -> void:
 
 
 func _sync_workers() -> void:
-	var spawn_caps: Dictionary = {&"lumberjack": 3, &"carrier": 2, &"forester": 2}
+	var spawn_caps: Dictionary = {&"lumberjack": 3, &"forester": 2}
 	for wid: StringName in VISUAL_WORKER_ROLES:
 		var target_count: int = mini(GameState.get_worker_level(wid), int(spawn_caps.get(wid, 2)))
 		var current_count: int = int(_spawned_workers.get(wid, 0))
@@ -547,22 +606,14 @@ func _sync_workers() -> void:
 			actors_root.add_child(w)
 			var patrol: Array[Vector3] = []
 			if wid == &"lumberjack":
-				w.global_position = Vector3(-9.5, 0.08, 1.5 + float(current_count) * 1.1)
-			elif wid == &"carrier":
-				w.global_position = Vector3(-4.2, 0.18, 2.2)
-				patrol = [
-					Vector3(-4.2, 0.18, 2.2),
-					Vector3(9.4, 0.18, 2.2),
-					Vector3(9.4, 0.18, -2.5),
-					Vector3(-4.2, 0.18, -2.5)
-				]
+				w.global_position = Vector3(-19.5, 0.08, 1.5 + float(current_count) * 1.1)
 			else:
-				w.global_position = Vector3(-11.0, 0.08, -2.0)
+				w.global_position = Vector3(-20.5, 0.08, -2.0)
 				patrol = [
-					Vector3(-12.2, 0.08, -3.5),
-					Vector3(-8.2, 0.08, -3.8),
-					Vector3(-8.2, 0.08, 3.2),
-					Vector3(-12.0, 0.08, 3.2)
+					Vector3(-22.2, 0.08, -3.5),
+					Vector3(-18.0, 0.08, -3.8),
+					Vector3(-18.0, 0.08, 3.2),
+					Vector3(-22.0, 0.08, 3.2)
 				]
 			w.call("setup", wid, _trees, patrol)
 			_workers_root.append(w)
@@ -621,7 +672,9 @@ func _on_prestige_completed(_new_count: int) -> void:
 		if is_instance_valid(w):
 			w.queue_free()
 	_workers_root.clear()
-	_spawned_workers = {&"lumberjack": 0, &"carrier": 0, &"forester": 0}
+	_spawned_workers = {&"lumberjack": 0, &"forester": 0}
+	if _log_truck:
+		_log_truck.call("reset_yard", 0)
 	_weather_cooldown = 55.0
 	_sync_workers()
 	_refresh_hud()

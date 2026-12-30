@@ -514,3 +514,55 @@ static func build_worker_model(worker_id: StringName) -> Dictionary:
 	return {"root": root, "axe_pivot": axe_pivot}
 
 
+static func build_log_truck_model(cab_color: Color = Color("#ea580c")) -> Dictionary:
+	var root: Node3D = Node3D.new()
+	# Heavy timber hauler chassis facing +X
+	root.add_child(make_box(Vector3(3.9, 0.28, 1.7), Color("#27272a"), Vector3(0, 0.5, 0), 0.72))
+	# Rear timber bed + vertical log stakes
+	root.add_child(make_box(Vector3(2.45, 0.16, 1.75), Color("#854d0e"), Vector3(-0.62, 0.72, 0), 0.88))
+	for sx: float in [-1.55, -0.62, 0.3]:
+		root.add_child(make_box(Vector3(0.11, 0.92, 0.11), Color("#52525b"), Vector3(sx, 1.24, -0.84), 0.5, 0.5))
+		root.add_child(make_box(Vector3(0.11, 0.92, 0.11), Color("#52525b"), Vector3(sx, 1.24, 0.84), 0.5, 0.5))
+	# Cab facing +X
+	root.add_child(make_box(Vector3(1.18, 1.2, 1.66), cab_color, Vector3(1.28, 1.24, 0), 0.42, 0.15))
+	root.add_child(make_box(Vector3(0.52, 0.64, 1.62), cab_color.lightened(0.08), Vector3(1.88, 0.96, 0), 0.42, 0.15))
+	root.add_child(make_box(Vector3(0.08, 0.46, 1.32), Color("#bae6fd"), Vector3(1.9, 1.44, 0), 0.15, 0.2))
+	root.add_child(make_box(Vector3(0.14, 0.22, 1.76), Color("#94a3b8"), Vector3(2.14, 0.5, 0), 0.4, 0.6))
+	# Dynamic log cargo holder positioned on top of rear bed
+	var cargo_holder: Node3D = Node3D.new()
+	cargo_holder.position = Vector3(-0.62, 0.8, 0.0)
+	root.add_child(cargo_holder)
+	# 6 wheels
+	for wx: float in [-1.2, -0.2, 1.45]:
+		for side: float in [-0.9, 0.9]:
+			var w: MeshInstance3D = make_cylinder(0.36, 0.36, 0.22, Color("#1f242b"), 10, Vector3(wx, 0.36, side), 0.92)
+			w.rotation_degrees = Vector3(90, 0, 0)
+			root.add_child(w)
+			var rim: MeshInstance3D = make_cylinder(0.16, 0.16, 0.24, Color("#cbd5e1"), 8, Vector3(wx, 0.36, side), 0.4, 0.5)
+			rim.rotation_degrees = Vector3(90, 0, 0)
+			root.add_child(rim)
+	return {"root": root, "cargo_holder": cargo_holder}
+
+
+static func build_station_worker_model(shirt_color: Color, hat_color: Color) -> Dictionary:
+	var root: Node3D = Node3D.new()
+	# Legs
+	root.add_child(make_box(Vector3(0.16, 0.34, 0.16), Color("#334155"), Vector3(-0.11, 0.17, 0)))
+	root.add_child(make_box(Vector3(0.16, 0.34, 0.16), Color("#334155"), Vector3(0.11, 0.17, 0)))
+	# Torso / safety vest
+	root.add_child(make_box(Vector3(0.46, 0.52, 0.3), shirt_color, Vector3(0, 0.6, 0)))
+	# Head + hard hat
+	root.add_child(make_cylinder(0.2, 0.2, 0.34, Color("#f2c6a0"), 8, Vector3(0, 1.06, 0)))
+	root.add_child(make_cylinder(0.24, 0.26, 0.16, hat_color, 8, Vector3(0, 1.26, 0)))
+	# Arms extending forward (+X) ready to carry wood
+	var arms: Node3D = Node3D.new()
+	arms.position = Vector3(0.16, 0.72, 0.0)
+	arms.add_child(make_box(Vector3(0.32, 0.12, 0.12), Color("#f2c6a0"), Vector3(0.12, 0, -0.2)))
+	arms.add_child(make_box(Vector3(0.32, 0.12, 0.12), Color("#f2c6a0"), Vector3(0.12, 0, 0.2)))
+	root.add_child(arms)
+	var carry_holder: Node3D = Node3D.new()
+	carry_holder.position = Vector3(0.42, 0.72, 0.0)
+	root.add_child(carry_holder)
+	return {"root": root, "carry_holder": carry_holder}
+
+
