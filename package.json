@@ -1,0 +1,8 @@
+{
+  "name": "lumber-toycoon-vercel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "npm --prefix backend run build"
+  }
+}

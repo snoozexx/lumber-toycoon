@@ -1,6 +1,17 @@
 {
+	"installCommand": "npm --prefix backend install --include=dev",
+	"buildCommand": "npm --prefix backend run build",
 	"outputDirectory": "build/web",
 	"cleanUrls": false,
+	"functions": {
+		"api/index.js": {
+			"includeFiles": "backend/dist/**"
+		}
+	},
+	"rewrites": [
+		{ "source": "/api/(.*)", "destination": "/api/index" },
+		{ "source": "/health", "destination": "/api/index" }
+	],
 	"headers": [
 		{
 			"source": "/(.*).wasm",

@@ -13,7 +13,7 @@ export function getDb() {
   if (!client) {
     // prepare: false is required for Supabase PgBouncer transaction pooler (port 6543)
     client = postgres(env.databaseUrl, {
-      max: 5,
+      max: 3,
       prepare: false,
       idle_timeout: 20,
       connect_timeout: 10,
