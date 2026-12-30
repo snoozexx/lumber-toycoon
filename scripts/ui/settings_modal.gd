@@ -16,6 +16,10 @@ const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 @onready var save_btn: Button = $Center/Card/VBox/QuickGrid/SaveBtn
 @onready var reset_cam_btn: Button = $Center/Card/VBox/QuickGrid/ResetCamBtn
 @onready var tutorial_btn: Button = $Center/Card/VBox/QuickGrid/TutorialBtn
+@onready var name_edit: LineEdit = $Center/Card/VBox/CloudBox/NameEdit
+@onready var cloud_save_btn: Button = $Center/Card/VBox/CloudBox/CloudBtnRow/CloudSaveBtn
+@onready var cloud_load_btn: Button = $Center/Card/VBox/CloudBox/CloudBtnRow/CloudLoadBtn
+@onready var leaderboard_btn: Button = $Center/Card/VBox/CloudBox/CloudBtnRow/LeaderboardBtn
 @onready var code_edit: LineEdit = $Center/Card/VBox/BackupBox/CodeEdit
 @onready var export_btn: Button = $Center/Card/VBox/BackupBox/BtnRow/ExportBtn
 @onready var import_btn: Button = $Center/Card/VBox/BackupBox/BtnRow/ImportBtn
@@ -36,8 +40,50 @@ func _ready() -> void:
 	UiTheme.style_button(tutorial_btn, Color("#7c3aed"))
 	UiTheme.style_button(export_btn, Color("#2563eb"))
 	UiTheme.style_button(import_btn, Color("#0d9488"))
+	UiTheme.style_button(cloud_save_btn, Color("#059669"))
+	UiTheme.style_button(cloud_load_btn, Color("#0284c7"))
+	UiTheme.style_button(leaderboard_btn, Color("#eab308"), Color("#1f2937"))
 	UiTheme.style_button(menu_btn, Color("#475569"))
 	UiTheme.style_button(reset_save_btn, Color("#dc2626"))
+
+	cloud_save_btn.pressed.connect(func() -> void:
+		CloudSaveManager.set_display_name(name_edit.text)
+		status_label.text = "Menyimpan ke cloud..."
+		status_label.add_theme_color_override("font_color", Color("#334155"))
+		CloudSaveManager.save_to_cloud()
+	)
+	cloud_load_btn.pressed.connect(func() -> void:
+		status_label.text = "Memuat dari cloud..."
+		status_label.add_theme_color_override("font_color", Color("#334155"))
+		CloudSaveManager.load_from_cloud()
+	)
+	leaderboard_btn.pressed.connect(func() -> void:
+		status_label.text = "Mengambil Top 10..."
+		status_label.add_theme_color_override("font_color", Color("#334155"))
+		CloudSaveManager.fetch_leaderboard()
+	)
+	CloudSaveManager.cloud_save_finished.connect(func(ok: bool, msg: String) -> void:
+		status_label.text = msg
+		status_label.add_theme_color_override("font_color", Color("#15803d") if ok else Color("#b45309"))
+	)
+	CloudSaveManager.cloud_load_finished.connect(func(ok: bool, msg: String) -> void:
+		status_label.text = msg
+		status_label.add_theme_color_override("font_color", Color("#15803d") if ok else Color("#b45309"))
+		if ok:
+			name_edit.text = CloudSaveManager.display_name
+	)
+	CloudSaveManager.leaderboard_loaded.connect(func(ok: bool, entries: Array, msg: String) -> void:
+		if not ok:
+			status_label.text = msg
+			status_label.add_theme_color_override("font_color", Color("#b45309"))
+			return
+		var lines: Array[String] = []
+		for i in range(mini(5, entries.size())):
+			var e: Dictionary = entries[i]
+			lines.append("#%d %s — $%d (Lv.%d)" % [i + 1, String(e.get("display_name", "Pemain")), int(e.get("lifetime_earned", 0)), int(e.get("company_level", 1))])
+		status_label.text = "Belum ada data leaderboard." if lines.is_empty() else "\n".join(lines)
+		status_label.add_theme_color_override("font_color", Color("#1e293b"))
+	)
 
 	backdrop.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
@@ -100,6 +146,7 @@ func _process(delta: float) -> void:
 func open_modal() -> void:
 	_disarm_reset()
 	status_label.text = ""
+	name_edit.text = CloudSaveManager.display_name
 	_refresh_audio_btn()
 	visible = true
 
