@@ -4,12 +4,12 @@ extends Node3D
 ## Uses Yaw (IsoCamera) -> PitchPivot (-35.264 deg) -> Camera3D offset (+Z)
 ## so the center ray always hits global_position on the y=0 ground plane!
 
-@export var default_position: Vector3 = Vector3(-4.2, 0.0, 0.4)
-@export var default_zoom: float = 31.5
+@export var default_position: Vector3 = Vector3(-2.5, 0.0, 0.5)
+@export var default_zoom: float = 38.0
 @export var min_zoom: float = 10.0
-@export var max_zoom: float = 46.0
-@export var pan_bounds_min: Vector2 = Vector2(-22.0, -8.5)
-@export var pan_bounds_max: Vector2 = Vector2(14.5, 7.5)
+@export var max_zoom: float = 58.0
+@export var pan_bounds_min: Vector2 = Vector2(-28.0, -10.5)
+@export var pan_bounds_max: Vector2 = Vector2(24.0, 9.5)
 @export var keyboard_pan_speed: float = 18.0
 @export var allow_left_drag: bool = true
 

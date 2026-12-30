@@ -1,10 +1,13 @@
 extends Node3D
 
-## 3D Loading Dock with visible stacked cargo crates and animated flatbed delivery truck.
+## 3D Loading Dock with visible stacked cargo crates and realistic flatbed delivery truck.
+## Uses truck_holder.top_level = true so moving the dock never pushes the truck off the asphalt!
+
+signal items_sold(item_id: StringName, count: int)
 
 const MeshFactory = preload("res://scripts/world3d/mesh_factory.gd")
 
-@export var road_z: float = 7.4
+@export var road_z: float = 8.0
 
 @onready var dock_visuals: Node3D = $DockVisuals
 @onready var cargo_stack: Node3D = $CargoStack
@@ -23,27 +26,30 @@ func _ready() -> void:
 	_build_dock_visuals()
 	_refresh_cargo_stack()
 
+	# Keep truck independent of parent transforms so it stays squarely on the asphalt lane!
+	truck_holder.top_level = true
 	_truck_node = MeshFactory.build_truck_model(Color("#2f7cf6"))
 	truck_holder.add_child(_truck_node)
-	# Align truck cleanly onto the asphalt road relative to LoadingDock's world position
-	truck_holder.global_position = Vector3(global_position.x, 0.08, road_z)
+	call_deferred("_align_truck_to_road")
 
 	EventBus.inventory_changed.connect(func(_id: StringName, _c: int) -> void: _refresh_cargo_stack())
 	EventBus.active_recipe_changed.connect(func(_id: StringName) -> void: _refresh_cargo_stack())
 	EventBus.state_loaded.connect(_refresh_cargo_stack)
 
 
+func _align_truck_to_road() -> void:
+	truck_holder.global_position = Vector3(global_position.x, 0.08, road_z)
+	truck_holder.rotation = Vector3.ZERO
+
+
 func _build_dock_visuals() -> void:
-	# Elevated wooden/concrete dock platform
-	dock_visuals.add_child(MeshFactory.make_box(Vector3(4.2, 0.55, 2.3), Color("#9e9485"), Vector3(0, 0.275, 0), 0.88))
-	dock_visuals.add_child(MeshFactory.make_box(Vector3(4.35, 0.14, 2.45), Color("#c29258"), Vector3(0, 0.58, 0), 0.82))
-	# Green/yellow loading bumper strips facing road
-	dock_visuals.add_child(MeshFactory.make_box(Vector3(1.2, 0.22, 0.16), Color("#16a34a"), Vector3(-1.2, 0.4, 1.18), 0.7))
-	dock_visuals.add_child(MeshFactory.make_box(Vector3(1.2, 0.22, 0.16), Color("#16a34a"), Vector3(1.2, 0.4, 1.18), 0.7))
-	# Small awning roof posts on back corners
-	dock_visuals.add_child(MeshFactory.make_box(Vector3(0.18, 2.1, 0.18), Color("#475569"), Vector3(-1.9, 1.6, -0.95), 0.6, 0.35))
-	dock_visuals.add_child(MeshFactory.make_box(Vector3(0.18, 2.1, 0.18), Color("#475569"), Vector3(1.9, 1.6, -0.95), 0.6, 0.35))
-	dock_visuals.add_child(MeshFactory.make_box(Vector3(4.4, 0.18, 2.4), Color("#2563eb"), Vector3(0, 2.68, -0.1), 0.55, 0.15))
+	dock_visuals.add_child(MeshFactory.make_box(Vector3(4.4, 0.55, 2.3), Color("#9e9485"), Vector3(0, 0.275, 0), 0.88))
+	dock_visuals.add_child(MeshFactory.make_box(Vector3(4.55, 0.14, 2.45), Color("#c29258"), Vector3(0, 0.58, 0), 0.82))
+	dock_visuals.add_child(MeshFactory.make_box(Vector3(1.25, 0.22, 0.16), Color("#16a34a"), Vector3(-1.25, 0.4, 1.18), 0.7))
+	dock_visuals.add_child(MeshFactory.make_box(Vector3(1.25, 0.22, 0.16), Color("#16a34a"), Vector3(1.25, 0.4, 1.18), 0.7))
+	dock_visuals.add_child(MeshFactory.make_box(Vector3(0.18, 2.1, 0.18), Color("#475569"), Vector3(-2.0, 1.6, -0.95), 0.6, 0.35))
+	dock_visuals.add_child(MeshFactory.make_box(Vector3(0.18, 2.1, 0.18), Color("#475569"), Vector3(2.0, 1.6, -0.95), 0.6, 0.35))
+	dock_visuals.add_child(MeshFactory.make_box(Vector3(4.6, 0.18, 2.4), Color("#2563eb"), Vector3(0, 2.68, -0.1), 0.55, 0.15))
 
 
 func _process(delta: float) -> void:
@@ -67,7 +73,7 @@ func _process(delta: float) -> void:
 	var weather_info: Dictionary = EconomyDB.WEATHER_EVENTS.get(GameState.active_weather, {})
 	var weather_mult: float = float(weather_info.get("truck_mult", 1.0))
 	var handling_mult: float = WorkerManager.get_warehouse_handling_bonus() * WorkerManager.get_machine_manager_bonus(&"truck")
-	var interval: float = maxf(0.8, base_interval / maxf(0.4, weather_mult * handling_mult))
+	var interval: float = maxf(1.8, base_interval / maxf(0.4, weather_mult * handling_mult))
 
 	auto_timer += delta
 	if auto_timer >= interval:
@@ -93,7 +99,7 @@ func get_progress_ratio() -> float:
 	var weather_info: Dictionary = EconomyDB.WEATHER_EVENTS.get(GameState.active_weather, {})
 	var weather_mult: float = float(weather_info.get("truck_mult", 1.0))
 	var handling_mult: float = WorkerManager.get_warehouse_handling_bonus() * WorkerManager.get_machine_manager_bonus(&"truck")
-	var interval: float = maxf(0.8, base_interval / maxf(0.4, weather_mult * handling_mult))
+	var interval: float = maxf(1.8, base_interval / maxf(0.4, weather_mult * handling_mult))
 	return clampf(auto_timer / maxf(0.2, interval), 0.0, 1.0)
 
 
@@ -107,11 +113,16 @@ func get_status_text() -> String:
 	return "Dock: %d siap" % total
 
 
+func receive_raw_logs(count: int) -> void:
+	delivered_raw_logs += maxi(0, count)
+	_last_visible_crates = -1
+	_refresh_cargo_stack()
+
+
 func _get_sellable_items() -> Array[StringName]:
 	var items: Array[StringName] = []
 	for pid: StringName in EconomyDB.RECIPE_ORDER:
 		items.append(pid)
-	# Also auto-sell terminal-stage materials whose downstream machine is not yet built
 	if not GameState.is_machine_built(&"workshop"):
 		if GameState.is_machine_built(&"sawdust_press"):
 			items.append(&"mdf")
@@ -133,12 +144,6 @@ func _get_total_finished_products() -> int:
 			cnt = mini(cnt, delivered_raw_logs)
 		total += cnt
 	return total
-
-
-func receive_raw_logs(count: int) -> void:
-	delivered_raw_logs += maxi(0, count)
-	_last_visible_crates = -1
-	_refresh_cargo_stack()
 
 
 func _get_surplus_for_sale(item_id: StringName) -> int:
@@ -172,6 +177,7 @@ func _dispatch_truck(force_all: bool = false) -> void:
 				delivered_raw_logs = maxi(0, delivered_raw_logs - take)
 			total_earned += GameState.sell_item(item_id, take)
 			loaded_count += take
+			items_sold.emit(item_id, take)
 
 	if loaded_count <= 0:
 		return
@@ -182,15 +188,22 @@ func _dispatch_truck(force_all: bool = false) -> void:
 	_refresh_cargo_stack()
 
 	var home_x: float = global_position.x
+	var truck_speed: float = 5.6
+	var depart_dist: float = 20.0
+	var return_start_x: float = home_x - 22.0
+	var return_dist: float = home_x - return_start_x
+	var depart_time: float = depart_dist / truck_speed
+	var return_time: float = return_dist / truck_speed
+
 	var tween: Tween = create_tween()
-	tween.tween_property(truck_holder, "global_position:x", home_x + 15.0, 1.15) \
-		.set_trans(Tween.TRANS_CUBIC) \
+	tween.tween_property(truck_holder, "global_position:x", home_x + depart_dist, depart_time) \
+		.set_trans(Tween.TRANS_SINE) \
 		.set_ease(Tween.EASE_IN)
 	tween.tween_callback(func() -> void:
-		truck_holder.global_position = Vector3(-20.0, 0.08, road_z)
+		truck_holder.global_position = Vector3(return_start_x, 0.08, road_z)
 	)
-	tween.tween_property(truck_holder, "global_position:x", home_x, 1.35) \
-		.set_trans(Tween.TRANS_CUBIC) \
+	tween.tween_property(truck_holder, "global_position:x", home_x, return_time) \
+		.set_trans(Tween.TRANS_SINE) \
 		.set_ease(Tween.EASE_OUT)
 	tween.tween_callback(func() -> void:
 		is_dispatching = false

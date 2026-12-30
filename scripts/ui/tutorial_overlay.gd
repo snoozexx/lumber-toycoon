@@ -10,15 +10,15 @@ const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 const STEPS: Array[Dictionary] = [
 	{
 		"title": "1/7 • Selamat Datang!",
-		"body": "Penebang di hutan barat menebang pohon dan menumpuk kayu di tepi jalan. Truk Kayu oranye mengangkutnya ke pabrik secara otomatis!"
+		"body": "Penebang menaruh kayu di Tumpukan Jalan (batas awal 4, bisa di-upgrade ke 15 di Gudang). Truk Kayu oranye menunggu penuh (4→6→8) lalu mengantarnya ke pabrik!"
 	},
 	{
 		"title": "2/7 • Bangun Pabrik Bertahap",
 		"body": "Klik lahan konstruksi atau menu Produksi untuk membangun Debarker → Sawmill → Planer → Workshop satu per satu."
 	},
 	{
-		"title": "3/7 • Pekerja di Tiap Mesin",
-		"body": "Setiap mesin butuh pekerjanya sendiri untuk mengangkat kayu dari tumpukan ke mesin! Klik mesin untuk Muat 1 Kayu manual atau Rekrut Pekerja."
+		"title": "3/7 • Pekerja Antar-Mesin",
+		"body": "Tiap mesin punya batas simpan Input/Output dan pekerjanya sendiri yang mengambil hasil dari mesin sebelumnya lalu memasukkannya ke mesin!"
 	},
 	{
 		"title": "4/7 • Penjualan & Uang",

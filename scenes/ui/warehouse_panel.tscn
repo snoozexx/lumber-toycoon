@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/ui/warehouse_panel.gd" id="1_wh"]
 
 [node name="WarehousePanel" type="PanelContainer"]
-custom_minimum_size = Vector2(0, 204)
+custom_minimum_size = Vector2(0, 206)
 mouse_filter = 0
 script = ExtResource("1_wh")
 
@@ -19,8 +19,14 @@ theme_override_constants/separation = 10
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.18, 0.12, 0.08, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 14
 text = "Gudang Lv.1: 0 / 60"
+
+[node name="YardUpgradeBtn" type="Button" parent="VBox/Header"]
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Jalan 4→6 ($20)"
 
 [node name="UpgradeBtn" type="Button" parent="VBox/Header"]
 layout_mode = 2
@@ -31,6 +37,7 @@ text = "+25 Slot ($90)"
 [node name="CloseBtn" type="Button" parent="VBox/Header"]
 layout_mode = 2
 focus_mode = 0
+mouse_default_cursor_shape = 2
 text = "Tutup"
 
 [node name="CapBar" type="ProgressBar" parent="VBox"]

@@ -2,16 +2,17 @@ extends Node3D
 
 ## Interactive 3D sawmill machine station with:
 ## - Construction pad when Lv.0 (must be built step-by-step)
-## - Local visible InputPile beside the machine
-## - Dedicated per-machine 3D Worker who physically picks up wood from the pile & feeds the machine!
+## - Physical InputPile (before machine) AND OutputPile (after machine) with real capacity caps!
+## - Physical ByproductPile on Debarker (bark) & Sawmill (sawdust)
+## - Dedicated per-machine 3D Worker who physically walks to the PREVIOUS machine's OutputPile
+##   across the wide factory floor, picks up 1 item, carries it back, and loads this machine!
 
 signal output_ready(source_pos: Vector3, item_id: StringName, count: int)
-signal byproduct_ready(source_pos: Vector3, item_id: StringName, count: int)
 signal upgrade_requested(machine_id: StringName)
 
 const MeshFactory = preload("res://scripts/world3d/mesh_factory.gd")
 
-enum WorkerState { IDLE, TO_PILE, PICKING, TO_MACHINE, LOADING }
+enum WorkerState { IDLE, TO_CORRIDOR_OUT, TO_SOURCE, PICKING, TO_CORRIDOR_BACK, TO_MACHINE, LOADING }
 
 @export var machine_id: StringName = &"debarker"
 @export var display_name: String = "Debarker"
@@ -26,11 +27,18 @@ var process_duration: float = 2.0
 var manual_boost_timer: float = 0.0
 var current_output_item: StringName = &""
 
-var staged_inputs: int = 0
-var _loaded_inputs: int = 0
+# Bounded local inventories (before & after each machine!)
+var input_count: int = 0
+var output_count: int = 0
+var byproduct_count: int = 0
+
+var _prev_machine: Node3D = null
+var _prev_uses_byproduct: bool = false
 var _worker_state: WorkerState = WorkerState.IDLE
 var _worker_timer: float = 0.0
 var _worker_bob: float = 0.0
+var _carrying_from_source: bool = false
+var _corridor_z_world: float = 1.85
 
 var _spinner: Node3D = null
 var _piston: Node3D = null
@@ -39,9 +47,13 @@ var _model_root: Node3D = null
 var _is_built_visual: bool = false
 
 var _input_pile_holder: Node3D = null
+var _output_pile_holder: Node3D = null
+var _byproduct_pile_holder: Node3D = null
 var _worker_holder: Node3D = null
 var _worker_carry_holder: Node3D = null
-var _last_pile_visual: int = -1
+var _last_in_vis: int = -1
+var _last_out_vis: int = -1
+var _last_byp_vis: int = -1
 var _has_worker_visual: bool = false
 
 const WORKER_COLORS: Dictionary = {
@@ -54,15 +66,29 @@ const WORKER_COLORS: Dictionary = {
 }
 
 
+func set_source_machine(prev_machine: Node3D, uses_byproduct: bool = false, corridor_z: float = 1.85) -> void:
+	_prev_machine = prev_machine
+	_prev_uses_byproduct = uses_byproduct
+	_corridor_z_world = corridor_z
+
+
 func _ready() -> void:
 	hit_area.input_event.connect(_on_input_event)
 
 	_input_pile_holder = Node3D.new()
-	_input_pile_holder.position = _get_pile_local_pos()
+	_input_pile_holder.position = _get_input_pile_local()
 	add_child(_input_pile_holder)
 
+	_output_pile_holder = Node3D.new()
+	_output_pile_holder.position = _get_output_pile_local()
+	add_child(_output_pile_holder)
+
+	_byproduct_pile_holder = Node3D.new()
+	_byproduct_pile_holder.position = _get_byproduct_pile_local()
+	add_child(_byproduct_pile_holder)
+
 	_worker_holder = Node3D.new()
-	_worker_holder.position = _get_worker_home_pos()
+	_worker_holder.top_level = true
 	add_child(_worker_holder)
 
 	EventBus.machine_upgraded.connect(func(mid: StringName, lvl: int) -> void:
@@ -82,29 +108,50 @@ func _ready() -> void:
 		if now_built != _is_built_visual:
 			_build_visual()
 		_sync_worker_visual()
-		_refresh_input_pile()
+		_refresh_all_piles()
 	)
 	_build_visual()
 	_sync_worker_visual()
-	_refresh_input_pile()
+	call_deferred("_place_worker_home")
+	_refresh_all_piles()
 
 
-func _get_pile_local_pos() -> Vector3:
-	if machine_id == &"boiler" or machine_id == &"sawdust_press":
-		return Vector3(-1.35, 0.0, 1.32)
-	return Vector3(-1.55, 0.0, 1.48)
+func _place_worker_home() -> void:
+	if _worker_holder:
+		_worker_holder.global_position = _get_worker_home_world()
+		_worker_holder.rotation.y = 0.4
 
 
-func _get_intake_local_pos() -> Vector3:
-	if machine_id == &"boiler" or machine_id == &"sawdust_press":
-		return Vector3(-0.2, 0.0, 1.18)
-	return Vector3(-1.05, 0.0, 0.65)
+func _get_input_pile_local() -> Vector3:
+	return Vector3(-1.75, 0.0, 1.38)
 
 
-func _get_worker_home_pos() -> Vector3:
-	if machine_id == &"boiler" or machine_id == &"sawdust_press":
-		return Vector3(-0.75, 0.0, 1.42)
-	return Vector3(-0.85, 0.0, 1.56)
+func _get_output_pile_local() -> Vector3:
+	return Vector3(1.8, 0.0, 1.38)
+
+
+func _get_byproduct_pile_local() -> Vector3:
+	return Vector3(1.45, 0.0, -1.45)
+
+
+func _get_intake_world() -> Vector3:
+	return global_position + Vector3(-1.05, 0.0, 1.38)
+
+
+func _get_worker_home_world() -> Vector3:
+	return global_position + Vector3(-0.9, 0.0, 1.8)
+
+
+func get_output_pile_world() -> Vector3:
+	return global_position + _get_output_pile_local()
+
+
+func get_byproduct_pile_world() -> Vector3:
+	return global_position + _get_byproduct_pile_local()
+
+
+func get_input_pile_world() -> Vector3:
+	return global_position + _get_input_pile_local()
 
 
 func _get_input_item_id() -> StringName:
@@ -116,6 +163,99 @@ func _get_input_item_id() -> StringName:
 		&"sawdust_press": return &"sawdust"
 		&"workshop": return &"smooth_plank"
 	return &"raw_log"
+
+
+func _get_output_item_id() -> StringName:
+	match machine_id:
+		&"debarker": return &"debarked_log"
+		&"sawmill": return &"rough_plank"
+		&"planer": return &"smooth_plank"
+		&"sawdust_press": return &"mdf"
+		&"workshop": return GameState.active_recipe
+	return &"raw_log"
+
+
+func _get_byproduct_item_id() -> StringName:
+	if machine_id == &"debarker":
+		return &"bark"
+	if machine_id == &"sawmill":
+		return &"sawdust"
+	return &""
+
+
+func get_input_cap() -> int:
+	return EconomyDB.get_machine_buffer_capacity(machine_id, GameState.get_machine_level(machine_id))
+
+
+func get_output_cap() -> int:
+	return EconomyDB.get_machine_buffer_capacity(machine_id, GameState.get_machine_level(machine_id))
+
+
+func get_input_free_space() -> int:
+	return maxi(0, get_input_cap() - input_count)
+
+
+func add_staged_input(count: int = 1) -> void:
+	input_count = mini(get_input_cap(), input_count + maxi(0, count))
+	_refresh_all_piles()
+
+
+func add_staged_output(count: int = 1) -> void:
+	output_count = mini(get_output_cap(), output_count + maxi(0, count))
+	_refresh_all_piles()
+
+
+func add_staged_byproduct(count: int = 1) -> void:
+	byproduct_count = mini(get_output_cap(), byproduct_count + maxi(0, count))
+	_refresh_all_piles()
+
+
+func take_output_item(amount: int = 1) -> int:
+	var taken: int = mini(output_count, maxi(0, amount))
+	output_count -= taken
+	_refresh_all_piles()
+	return taken
+
+
+func take_byproduct_item(amount: int = 1) -> int:
+	var taken: int = mini(byproduct_count, maxi(0, amount))
+	byproduct_count -= taken
+	_refresh_all_piles()
+	return taken
+
+
+func get_available_source_count() -> int:
+	if machine_id == &"debarker":
+		return input_count
+	if input_count > 0:
+		return input_count
+	if _prev_machine and is_instance_valid(_prev_machine):
+		if _prev_uses_byproduct:
+			return int(_prev_machine.get("byproduct_count"))
+		return int(_prev_machine.get("output_count"))
+	return 0
+
+
+func _get_source_pickup_world() -> Vector3:
+	if input_count > 0 or machine_id == &"debarker" or _prev_machine == null:
+		return get_input_pile_world()
+	if _prev_uses_byproduct:
+		return _prev_machine.call("get_byproduct_pile_world")
+	return _prev_machine.call("get_output_pile_world")
+
+
+func _take_one_from_source() -> bool:
+	if input_count > 0 or machine_id == &"debarker":
+		if input_count > 0:
+			input_count -= 1
+			_refresh_all_piles()
+			return true
+		return false
+	if _prev_machine and is_instance_valid(_prev_machine):
+		if _prev_uses_byproduct:
+			return int(_prev_machine.call("take_byproduct_item", 1)) > 0
+		return int(_prev_machine.call("take_output_item", 1)) > 0
+	return false
 
 
 func _build_visual() -> void:
@@ -159,8 +299,7 @@ func _sync_worker_visual() -> void:
 	_worker_carry_holder = built.get("carry_holder") as Node3D
 	if w_root:
 		_worker_holder.add_child(w_root)
-	_worker_holder.position = _get_worker_home_pos()
-	_worker_holder.rotation.y = 0.4
+	_place_worker_home()
 
 
 func _build_construction_pad() -> Node3D:
@@ -204,7 +343,6 @@ func _process(delta: float) -> void:
 	if _has_worker_visual != GameState.has_machine_worker(machine_id):
 		_sync_worker_visual()
 
-	# Tick dedicated machine worker carry-and-load animation & feeding
 	_tick_station_worker(delta)
 
 	if machine_id == &"boiler":
@@ -218,11 +356,13 @@ func _process(delta: float) -> void:
 		return
 
 	if not is_working:
-		if ProductionManager.is_warehouse_full() and machine_id != &"workshop":
+		if output_count >= get_output_cap():
+			ProductionManager.set_machine_status(machine_id, ProductionManager.STATUS_WAREHOUSE_FULL, 0.0)
+		elif ProductionManager.is_warehouse_full() and machine_id != &"workshop":
 			ProductionManager.set_machine_status(machine_id, ProductionManager.STATUS_WAREHOUSE_FULL, 0.0)
 		elif not GameState.has_machine_worker(machine_id):
 			ProductionManager.set_machine_status(machine_id, ProductionManager.STATUS_WAIT_WORKER, 0.0)
-		elif _has_ready_input_in_pile():
+		elif get_available_source_count() >= 1:
 			ProductionManager.set_machine_status(machine_id, ProductionManager.STATUS_OK, 0.0)
 		else:
 			ProductionManager.set_machine_status(machine_id, ProductionManager.STATUS_WAIT_INPUT, 0.0)
@@ -256,48 +396,52 @@ func _tick_station_worker(delta: float) -> void:
 		return
 
 	var w_lvl: int = maxi(1, GameState.get_machine_worker_level(machine_id))
-	var w_speed: float = 2.6 + 0.55 * float(w_lvl - 1)
-	var pile_pos: Vector3 = _get_pile_local_pos()
-	var intake_pos: Vector3 = _get_intake_local_pos()
+	var w_speed: float = 3.2 + 0.65 * float(w_lvl - 1)
+	var home: Vector3 = _get_worker_home_world()
+	var intake: Vector3 = _get_intake_world()
+	var src_world: Vector3 = _get_source_pickup_world()
 
 	match _worker_state:
 		WorkerState.IDLE:
-			_worker_holder.position.y = lerpf(_worker_holder.position.y, 0.0, delta * 10.0)
+			_worker_holder.global_position.y = lerpf(_worker_holder.global_position.y, global_position.y, delta * 10.0)
 			if machine_id == &"boiler":
-				if GameState.boiler_timer <= 0.0 and GameState.get_item_count(&"bark") >= EconomyDB.BOILER_BARK_COST:
-					_worker_state = WorkerState.TO_PILE
+				if GameState.boiler_timer <= 0.0 and get_available_source_count() >= 1 and GameState.get_item_count(&"bark") >= EconomyDB.BOILER_BARK_COST:
+					_worker_state = WorkerState.TO_CORRIDOR_OUT if _prev_machine != null and input_count <= 0 else WorkerState.TO_SOURCE
 			else:
-				if not is_working and not (ProductionManager.is_warehouse_full() and machine_id != &"workshop") and _has_ready_input_in_pile():
-					_worker_state = WorkerState.TO_PILE
+				var out_full: bool = output_count >= get_output_cap()
+				var wh_full: bool = ProductionManager.is_warehouse_full() and machine_id != &"workshop"
+				if not is_working and not out_full and not wh_full and get_available_source_count() >= 1 and _can_start_cycle():
+					_carrying_from_source = (_prev_machine != null and input_count <= 0 and machine_id != &"debarker")
+					_worker_state = WorkerState.TO_CORRIDOR_OUT if _carrying_from_source else WorkerState.TO_SOURCE
 
-		WorkerState.TO_PILE:
-			if _move_worker_local(pile_pos + Vector3(0.32, 0.0, 0.1), w_speed, delta):
+		WorkerState.TO_CORRIDOR_OUT:
+			var target_c: Vector3 = Vector3(src_world.x, global_position.y, _corridor_z_world if not _prev_uses_byproduct else src_world.z)
+			if _move_worker_world(target_c, w_speed, delta):
+				_worker_state = WorkerState.TO_SOURCE
+
+		WorkerState.TO_SOURCE:
+			if _move_worker_world(src_world, w_speed, delta):
 				_worker_state = WorkerState.PICKING
-				_worker_timer = maxf(0.12, 0.3 / (1.0 + 0.25 * float(w_lvl - 1)))
+				_worker_timer = maxf(0.14, 0.34 / (1.0 + 0.25 * float(w_lvl - 1)))
 
 		WorkerState.PICKING:
 			_worker_timer -= delta
-			_worker_holder.position.y = -0.06
+			_worker_holder.global_position.y = global_position.y - 0.05
 			if _worker_timer <= 0.0:
-				_worker_holder.position.y = 0.0
-				if machine_id == &"boiler":
-					if GameState.get_item_count(&"bark") < EconomyDB.BOILER_BARK_COST:
-						_worker_state = WorkerState.IDLE
-						return
-					staged_inputs = maxi(0, staged_inputs - EconomyDB.BOILER_BARK_COST)
-					_refresh_input_pile()
-				else:
-					if staged_inputs <= 0 and not _has_ready_input_in_pile():
-						_worker_state = WorkerState.IDLE
-						return
-					if staged_inputs > 0:
-						staged_inputs -= 1
-					_refresh_input_pile()
+				_worker_holder.global_position.y = global_position.y
+				if not _take_one_from_source():
+					_worker_state = WorkerState.IDLE
+					return
 				_attach_carried_item()
+				_worker_state = WorkerState.TO_CORRIDOR_BACK if _carrying_from_source else WorkerState.TO_MACHINE
+
+		WorkerState.TO_CORRIDOR_BACK:
+			var back_c: Vector3 = Vector3(intake.x, global_position.y, _corridor_z_world if not _prev_uses_byproduct else intake.z)
+			if _move_worker_world(back_c, w_speed, delta):
 				_worker_state = WorkerState.TO_MACHINE
 
 		WorkerState.TO_MACHINE:
-			if _move_worker_local(intake_pos, w_speed, delta):
+			if _move_worker_world(intake, w_speed, delta):
 				_worker_state = WorkerState.LOADING
 				_worker_timer = 0.16
 
@@ -305,26 +449,26 @@ func _tick_station_worker(delta: float) -> void:
 			_worker_timer -= delta
 			if _worker_timer <= 0.0:
 				_clear_carried_item()
+				_carrying_from_source = false
 				if machine_id == &"boiler":
 					GameState.activate_boiler_boost()
-				elif _can_start_cycle():
+				elif _can_start_cycle() and output_count < get_output_cap():
 					_start_cycle()
-				else:
-					_loaded_inputs += 1
+				_worker_holder.global_position = Vector3(home.x, global_position.y, home.z)
 				_worker_state = WorkerState.IDLE
 
 
-func _move_worker_local(target: Vector3, speed: float, delta: float) -> bool:
-	var cur: Vector3 = _worker_holder.position
+func _move_worker_world(target: Vector3, speed: float, delta: float) -> bool:
+	var cur: Vector3 = _worker_holder.global_position
 	var diff: Vector2 = Vector2(target.x - cur.x, target.z - cur.z)
 	var dist: float = diff.length()
-	if dist <= 0.1:
-		_worker_holder.position = Vector3(target.x, 0.0, target.z)
+	if dist <= 0.16:
+		_worker_holder.global_position = Vector3(target.x, global_position.y, target.z)
 		return true
 	var step: float = minf(dist, speed * delta)
 	var dir: Vector2 = diff.normalized()
 	_worker_bob += delta * 13.0
-	_worker_holder.position = Vector3(cur.x + dir.x * step, absf(sin(_worker_bob)) * 0.08, cur.z + dir.y * step)
+	_worker_holder.global_position = Vector3(cur.x + dir.x * step, global_position.y + absf(sin(_worker_bob)) * 0.08, cur.z + dir.y * step)
 	_worker_holder.rotation.y = lerp_angle(_worker_holder.rotation.y, atan2(-dir.y, dir.x), clampf(delta * 12.0, 0.0, 1.0))
 	return false
 
@@ -345,43 +489,59 @@ func _clear_carried_item() -> void:
 		child.queue_free()
 
 
-func _has_ready_input_in_pile() -> bool:
-	match machine_id:
-		&"debarker":
-			return staged_inputs >= 1 and GameState.get_item_count(&"raw_log") >= 1
-		&"sawmill":
-			return (staged_inputs >= 1 or GameState.get_item_count(&"debarked_log") >= 1) and GameState.get_item_count(&"debarked_log") >= 1
-		&"planer":
-			return (staged_inputs >= 1 or GameState.get_item_count(&"rough_plank") >= 1) and GameState.get_item_count(&"rough_plank") >= 1
-		&"sawdust_press":
-			return GameState.get_item_count(&"sawdust") >= EconomyDB.MDF_SAWDUST_COST
-		&"workshop":
-			var recipe: Dictionary = EconomyDB.get_recipe(GameState.active_recipe)
-			return not recipe.is_empty() and GameState.has_items(recipe.get("inputs", {}))
-	return false
+func _refresh_all_piles() -> void:
+	_refresh_pile(_input_pile_holder, input_count, _get_input_item_id(), true)
+	_refresh_pile(_output_pile_holder, output_count, _get_output_item_id(), false)
+	var byp_id: StringName = _get_byproduct_item_id()
+	if byp_id != &"":
+		_refresh_byp_pile(byp_id)
 
 
-func _refresh_input_pile() -> void:
-	var vis: int = mini(6, staged_inputs)
-	if vis == _last_pile_visual or not _input_pile_holder:
+func _refresh_pile(holder: Node3D, count: int, item_id: StringName, is_input: bool) -> void:
+	if not holder:
 		return
-	_last_pile_visual = vis
-	for child in _input_pile_holder.get_children():
+	var vis: int = mini(8, count)
+	if is_input and vis == _last_in_vis:
+		return
+	if not is_input and vis == _last_out_vis:
+		return
+	if is_input:
+		_last_in_vis = vis
+	else:
+		_last_out_vis = vis
+
+	for child in holder.get_children():
 		child.queue_free()
-	var item_id: StringName = _get_input_item_id()
 	var offsets: Array[Vector3] = [
-		Vector3(-0.22, 0.16, -0.22),
-		Vector3(0.22, 0.16, -0.22),
-		Vector3(0.0, 0.16, 0.22),
-		Vector3(-0.18, 0.38, -0.04),
-		Vector3(0.18, 0.38, -0.04),
-		Vector3(0.0, 0.58, 0.0)
+		Vector3(-0.24, 0.16, -0.24), Vector3(0.24, 0.16, -0.24),
+		Vector3(-0.24, 0.16, 0.24), Vector3(0.24, 0.16, 0.24),
+		Vector3(-0.18, 0.4, -0.1), Vector3(0.18, 0.4, -0.1),
+		Vector3(0.0, 0.4, 0.22), Vector3(0.0, 0.64, 0.0)
 	]
 	for i in range(vis):
 		var m: Node3D = MeshFactory.build_item_model(item_id)
-		m.scale = Vector3(0.52, 0.52, 0.52)
+		m.scale = Vector3(0.5, 0.5, 0.5)
 		m.position = offsets[i]
-		_input_pile_holder.add_child(m)
+		holder.add_child(m)
+
+
+func _refresh_byp_pile(byp_id: StringName) -> void:
+	var vis: int = mini(6, byproduct_count)
+	if vis == _last_byp_vis or not _byproduct_pile_holder:
+		return
+	_last_byp_vis = vis
+	for child in _byproduct_pile_holder.get_children():
+		child.queue_free()
+	var offsets: Array[Vector3] = [
+		Vector3(-0.2, 0.15, -0.18), Vector3(0.2, 0.15, -0.18),
+		Vector3(0.0, 0.15, 0.2), Vector3(-0.16, 0.36, 0.0),
+		Vector3(0.16, 0.36, 0.0), Vector3(0.0, 0.56, 0.0)
+	]
+	for i in range(vis):
+		var m: Node3D = MeshFactory.build_item_model(byp_id)
+		m.scale = Vector3(0.5, 0.5, 0.5)
+		m.position = offsets[i]
+		_byproduct_pile_holder.add_child(m)
 
 
 func _on_input_event(_camera: Node, event: InputEvent, _pos: Vector3, _normal: Vector3, _shape_idx: int) -> void:
@@ -409,41 +569,20 @@ func manual_feed_one() -> bool:
 		return false
 	if machine_id == &"boiler":
 		if GameState.activate_boiler_boost():
-			staged_inputs = maxi(0, staged_inputs - EconomyDB.BOILER_BARK_COST)
-			_refresh_input_pile()
+			_take_one_from_source()
 			return true
 		return false
-	if is_working:
+	if is_working or output_count >= get_output_cap():
 		return false
 	if ProductionManager.is_warehouse_full() and machine_id != &"workshop":
 		return false
 	if not _can_start_cycle():
 		return false
-	if machine_id == &"debarker" and staged_inputs <= 0:
+	if not _take_one_from_source():
 		return false
-	if staged_inputs > 0:
-		staged_inputs -= 1
-		_refresh_input_pile()
 	_start_cycle()
 	EventBus.play_sfx.emit(&"click")
 	return true
-
-
-func add_staged_input(count: int = 1) -> void:
-	staged_inputs += maxi(0, count)
-	_refresh_input_pile()
-
-
-func enqueue_item(_item_id: StringName, count: int = 1) -> void:
-	add_staged_input(count)
-
-
-func get_staged_count() -> int:
-	return staged_inputs
-
-
-func get_input_pile_world_pos() -> Vector3:
-	return global_position + _get_pile_local_pos() + Vector3(0, 0.55, 0)
 
 
 func get_progress_ratio() -> float:
@@ -460,6 +599,7 @@ func get_progress_ratio() -> float:
 
 func get_status_text() -> String:
 	var lvl: int = GameState.get_machine_level(machine_id)
+	var cap: int = get_output_cap()
 	if lvl <= 0:
 		var unlock_cost: int = EconomyDB.get_machine_unlock_cost(machine_id)
 		if GameState.is_machine_unlockable(machine_id):
@@ -476,22 +616,18 @@ func get_status_text() -> String:
 		if GameState.boiler_timer > 0.0:
 			return "Lv.%d • STEAM %.0fs" % [lvl, GameState.boiler_timer]
 		return "Lv.%d • Kulit %d/%d" % [lvl, GameState.get_item_count(&"bark"), EconomyDB.BOILER_BARK_COST]
+	if output_count >= cap:
+		return "Lv.%d • ! OUT PENUH %d/%d" % [lvl, output_count, cap]
 	var status: StringName = ProductionManager.get_machine_status(machine_id)
 	if status == ProductionManager.STATUS_WAREHOUSE_FULL:
-		return "Lv.%d • ! PENUH" % lvl
+		return "Lv.%d • ! GUDANG PENUH" % lvl
 	if manual_boost_timer > 0.0 and is_working:
 		return "Lv.%d • BOOST 2×" % lvl
-	if _worker_state == WorkerState.TO_MACHINE or _worker_state == WorkerState.PICKING:
-		return "Lv.%d • Angkat Kayu..." % lvl
-	if status == ProductionManager.STATUS_WAIT_INPUT:
-		return "Lv.%d • Antre %d (Kosong)" % [lvl, staged_inputs]
-	match machine_id:
-		&"debarker": return "Lv.%d • Antre %d Log" % [lvl, staged_inputs]
-		&"sawmill": return "Lv.%d • Antre %d Kupas" % [lvl, staged_inputs]
-		&"planer": return "Lv.%d • Antre %d Papan" % [lvl, staged_inputs]
-		&"sawdust_press": return "Lv.%d • Serbuk %d" % [lvl, GameState.get_item_count(&"sawdust")]
-		&"workshop": return "Lv.%d • %s" % [lvl, EconomyDB.get_item_name(GameState.active_recipe)]
-	return "Lv.%d" % lvl
+	if _worker_state == WorkerState.TO_CORRIDOR_OUT or _worker_state == WorkerState.TO_SOURCE or _worker_state == WorkerState.TO_CORRIDOR_BACK or _worker_state == WorkerState.TO_MACHINE:
+		return "Lv.%d • Pekerja Ambil Kayu..." % lvl
+	if machine_id == &"debarker":
+		return "Lv.%d • In %d/%d • Out %d/%d" % [lvl, input_count, cap, output_count, cap]
+	return "Lv.%d • Antre %d • Out %d/%d" % [lvl, get_available_source_count(), output_count, cap]
 
 
 func _can_start_cycle() -> bool:
@@ -546,32 +682,37 @@ func _start_cycle() -> void:
 func _finish_cycle() -> void:
 	is_working = false
 	process_elapsed = 0.0
-	var out_pos: Vector3 = global_position + Vector3(0, 0.68, 0)
+	var out_pos: Vector3 = get_output_pile_world()
 
 	match machine_id:
 		&"debarker":
 			GameState.add_item(&"debarked_log", 1)
 			GameState.add_item(&"bark", 1)
+			add_staged_output(1)
+			add_staged_byproduct(1)
 			EventBus.play_sfx.emit(&"debark")
 			output_ready.emit(out_pos, &"debarked_log", 1)
-			byproduct_ready.emit(out_pos, &"bark", 1)
 		&"sawmill":
 			GameState.add_item(&"rough_plank", 2)
 			GameState.add_item(&"sawdust", 1)
+			add_staged_output(2)
+			add_staged_byproduct(1)
 			EventBus.play_sfx.emit(&"saw")
 			output_ready.emit(out_pos, &"rough_plank", 2)
-			byproduct_ready.emit(out_pos, &"sawdust", 1)
 		&"planer":
 			GameState.add_item(&"smooth_plank", 1)
+			add_staged_output(1)
 			EventBus.play_sfx.emit(&"saw")
 			output_ready.emit(out_pos, &"smooth_plank", 1)
 		&"sawdust_press":
 			GameState.add_item(&"mdf", 1)
+			add_staged_output(1)
 			EventBus.play_sfx.emit(&"craft")
 			output_ready.emit(out_pos, &"mdf", 1)
 		&"workshop":
 			var prod: StringName = current_output_item
 			GameState.add_item(prod, 1)
+			add_staged_output(1)
 			EventBus.play_sfx.emit(&"craft")
 			output_ready.emit(out_pos, prod, 1)
 

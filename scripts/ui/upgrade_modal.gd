@@ -159,9 +159,9 @@ func _refresh() -> void:
 			if _machine_id == &"axe":
 				buffer_label.text = "Tipe: Peralatan Manual"
 			elif is_max:
-				buffer_label.text = "Buffer: %d unit" % buf_now
+				buffer_label.text = "Batas Input/Output: %d unit" % buf_now
 			else:
-				buffer_label.text = "Buffer: %d  →  %d unit" % [buf_now, EconomyDB.get_machine_buffer_capacity(_machine_id, lvl + 1)]
+				buffer_label.text = "Batas In/Out: %d  →  %d unit" % [buf_now, EconomyDB.get_machine_buffer_capacity(_machine_id, lvl + 1)]
 
 	var st: StringName = ProductionManager.get_machine_status(_machine_id)
 	if is_unbuilt:

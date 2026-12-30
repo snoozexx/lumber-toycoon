@@ -19,6 +19,11 @@ var _axe_pivot: Node3D = null
 var _action_timer: float = 0.0
 var _walk_bob_time: float = 0.0
 var _is_chopping: bool = false
+var _can_chop_check: Callable = Callable()
+
+
+func set_can_chop_check(cb: Callable) -> void:
+	_can_chop_check = cb
 
 
 func setup(p_worker_id: StringName, trees: Array[Node3D], patrol_points: Array[Vector3] = []) -> void:
@@ -57,6 +62,11 @@ func _process(delta: float) -> void:
 
 
 func _tick_lumberjack(delta: float, lvl: int) -> void:
+	if _can_chop_check.is_valid() and not bool(_can_chop_check.call()):
+		_is_chopping = false
+		_reset_axe_and_bob(delta)
+		return
+
 	if _target_tree == null or not is_instance_valid(_target_tree) or not bool(_target_tree.call("is_grown")):
 		_target_tree = _find_nearest_grown_tree()
 		_is_chopping = false

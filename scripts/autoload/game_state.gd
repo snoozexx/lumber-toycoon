@@ -4,7 +4,7 @@ extends Node
 ## Tracks 4 currencies (Cash, Wood inventory, Gems, XP Level), boosts, era,
 ## stats, and delegates specialized logic to modular manager autoloads.
 
-const SAVE_VERSION: int = 4
+const SAVE_VERSION: int = 5
 const MAX_ACTIVE_ORDERS: int = 3
 const STARTER_MACHINES: Array[StringName] = [&"axe", &"truck"]
 const STATION_WORKER_MACHINES: Array[StringName] = [
@@ -20,6 +20,7 @@ var reputation: int = 0
 var prestige_count: int = 0
 
 var warehouse_level: int = 1
+var log_yard_level: int = 1
 var profit_bonus_level: int = 1
 var current_era: StringName = &"early"
 var tutorial_step: int = 0
@@ -101,6 +102,7 @@ func reset_state(keep_prestige: bool) -> void:
 	prestige_count = kept_prestige
 
 	warehouse_level = 1
+	log_yard_level = 1
 	profit_bonus_level = 1
 	current_era = &"early"
 	if not keep_prestige:
@@ -459,6 +461,26 @@ func upgrade_profit_bonus() -> bool:
 	return true
 
 
+func get_log_yard_capacity() -> int:
+	return EconomyDB.get_log_yard_capacity(log_yard_level)
+
+
+func upgrade_log_yard() -> bool:
+	var max_lvl: int = EconomyDB.LOG_YARD_CAPS.size()
+	if log_yard_level >= max_lvl:
+		return false
+	var cost: int = EconomyDB.get_log_yard_upgrade_cost(log_yard_level)
+	if not try_spend(cost):
+		return false
+	log_yard_level += 1
+	var new_cap: int = get_log_yard_capacity()
+	add_xp(15)
+	EventBus.log_yard_upgraded.emit(log_yard_level, new_cap)
+	EventBus.toast_requested.emit("Batas Tumpukan Jalan naik ke %d kayu!" % new_cap, Color("#4ade80"))
+	EventBus.play_sfx.emit(&"upgrade")
+	return true
+
+
 func activate_speed_boost() -> bool:
 	if speed_boost_timer > 0.0 or speed_boost_cooldown > 0.0:
 		return false
@@ -671,6 +693,7 @@ func to_dict() -> Dictionary:
 		"reputation": reputation,
 		"prestige_count": prestige_count,
 		"warehouse_level": warehouse_level,
+		"log_yard_level": log_yard_level,
 		"profit_bonus_level": profit_bonus_level,
 		"current_era": String(current_era),
 		"tutorial_step": tutorial_step,
@@ -704,6 +727,7 @@ func from_dict(data: Dictionary) -> void:
 	reputation = int(data.get("reputation", 0))
 	prestige_count = int(data.get("prestige_count", 0))
 	warehouse_level = maxi(1, int(data.get("warehouse_level", 1)))
+	log_yard_level = clampi(int(data.get("log_yard_level", 1)), 1, EconomyDB.LOG_YARD_CAPS.size())
 	profit_bonus_level = maxi(1, int(data.get("profit_bonus_level", 1)))
 	current_era = StringName(String(data.get("current_era", "early")))
 	tutorial_step = int(data.get("tutorial_step", 0))

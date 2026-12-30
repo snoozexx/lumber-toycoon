@@ -260,7 +260,7 @@ const MACHINES: Dictionary = {
 		"cost_growth": 1.7,
 		"speed_per_level": 0.22,
 		"max_level": 10,
-		"buffer_capacity": 8
+		"buffer_capacity": 4
 	},
 	&"sawmill": {
 		"name": "Sawmill (Belah)",
@@ -272,7 +272,7 @@ const MACHINES: Dictionary = {
 		"cost_growth": 1.72,
 		"speed_per_level": 0.22,
 		"max_level": 10,
-		"buffer_capacity": 10
+		"buffer_capacity": 4
 	},
 	&"planer": {
 		"name": "Planer (Halus)",
@@ -284,7 +284,7 @@ const MACHINES: Dictionary = {
 		"cost_growth": 1.72,
 		"speed_per_level": 0.22,
 		"max_level": 10,
-		"buffer_capacity": 12
+		"buffer_capacity": 4
 	},
 	&"workshop": {
 		"name": "Workshop Rakit",
@@ -296,7 +296,7 @@ const MACHINES: Dictionary = {
 		"cost_growth": 1.75,
 		"speed_per_level": 0.24,
 		"max_level": 10,
-		"buffer_capacity": 16
+		"buffer_capacity": 4
 	},
 	&"boiler": {
 		"name": "Steam Boiler",
@@ -308,7 +308,7 @@ const MACHINES: Dictionary = {
 		"cost_growth": 1.8,
 		"speed_per_level": 0.15,
 		"max_level": 8,
-		"buffer_capacity": 20
+		"buffer_capacity": 6
 	},
 	&"sawdust_press": {
 		"name": "Press MDF",
@@ -320,7 +320,7 @@ const MACHINES: Dictionary = {
 		"cost_growth": 1.75,
 		"speed_per_level": 0.2,
 		"max_level": 8,
-		"buffer_capacity": 20
+		"buffer_capacity": 6
 	},
 	&"truck": {
 		"name": "Truk Pengiriman",
@@ -364,7 +364,7 @@ const WORKERS: Dictionary = {
 	},
 	&"carrier": {
 		"name": "Truk Kayu (Log Hauler)",
-		"role_desc": "Angkut kayu dari tepi jalan ke pabrik",
+		"role_desc": "Tunggu penuh (4→6→8 log) sebelum antar",
 		"base_cost": 65,
 		"cost_growth": 1.8,
 		"base_interval": 1.6,
@@ -520,6 +520,8 @@ const ACHIEVEMENTS: Dictionary = {
 	&"lumber_empire": {"name": "Lumber Empire!", "desc": "Lakukan Ekspansi Cabang #1", "metric": &"prestige_count", "target": 1, "cash": 800, "xp": 200, "gems": 20}
 }
 
+const LOG_YARD_CAPS: Array[int] = [4, 6, 8, 10, 12, 15]
+const LOG_YARD_COSTS: Array[int] = [20, 45, 90, 160, 280]
 const WAREHOUSE_BASE_CAPACITY: int = 60
 const WAREHOUSE_CAPACITY_PER_LEVEL: int = 25
 const WAREHOUSE_BASE_COST: int = 90
@@ -636,10 +638,30 @@ func get_machine_buffer_capacity(machine_id: StringName, level: int) -> int:
 	if level <= 0:
 		return 0
 	var info: Dictionary = MACHINES.get(machine_id, {})
-	var base_cap: int = int(info.get("buffer_capacity", 8))
+	var base_cap: int = int(info.get("buffer_capacity", 4))
 	if base_cap <= 0:
 		return 0
-	return base_cap + (max(0, level - 1) * 2)
+	return mini(16, base_cap + (max(0, level - 1) * 2))
+
+
+func get_log_yard_capacity(level: int) -> int:
+	var idx: int = clampi(level - 1, 0, LOG_YARD_CAPS.size() - 1)
+	return LOG_YARD_CAPS[idx]
+
+
+func get_log_yard_upgrade_cost(current_level: int) -> int:
+	if current_level >= LOG_YARD_CAPS.size():
+		return 0
+	var idx: int = clampi(current_level - 1, 0, LOG_YARD_COSTS.size() - 1)
+	return LOG_YARD_COSTS[idx]
+
+
+func get_log_truck_capacity(carrier_level: int) -> int:
+	if carrier_level <= 1:
+		return 4
+	if carrier_level == 2:
+		return 6
+	return 8
 
 
 func get_worker_hire_cost(worker_id: StringName, current_level: int) -> int:

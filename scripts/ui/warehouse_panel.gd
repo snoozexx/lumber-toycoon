@@ -9,6 +9,7 @@ const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 
 @onready var cap_label: Label = $VBox/Header/CapLabel
 @onready var cap_bar: ProgressBar = $VBox/CapBar
+@onready var yard_upgrade_btn: Button = $VBox/Header/YardUpgradeBtn
 @onready var upgrade_btn: Button = $VBox/Header/UpgradeBtn
 @onready var close_btn: Button = $VBox/Header/CloseBtn
 @onready var list_box: HBoxContainer = $VBox/Scroll/ListBox
@@ -24,10 +25,19 @@ func _ready() -> void:
 	add_theme_stylebox_override("panel", UiTheme.panel_warm_drawer())
 	UiTheme.style_button(close_btn, Color("#64748b"))
 	close_btn.pressed.connect(func() -> void: close_requested.emit())
+	yard_upgrade_btn.pressed.connect(func() -> void:
+		if not GameState.upgrade_log_yard():
+			EventBus.toast_requested.emit("Uang belum cukup / kapasitas sudah MAX (15)!", Color("#fbbf24"))
+		_refresh_header()
+	)
 	upgrade_btn.pressed.connect(func() -> void:
 		if not ProductionManager.upgrade_warehouse():
 			EventBus.toast_requested.emit("Uang belum cukup untuk upgrade gudang!", Color("#f87171"))
 		_rebuild()
+	)
+	EventBus.log_yard_upgraded.connect(func(_l: int, _c: int) -> void:
+		if visible:
+			_refresh_header()
 	)
 	EventBus.inventory_changed.connect(func(_id: StringName, _c: int) -> void:
 		if visible:
@@ -63,6 +73,18 @@ func _refresh_header() -> void:
 	upgrade_btn.text = "+%d Slot ($%d)" % [EconomyDB.WAREHOUSE_CAPACITY_PER_LEVEL, cost]
 	upgrade_btn.disabled = GameState.cash < cost
 	UiTheme.style_button(upgrade_btn, Color("#eab308"), Color("#1f2937"))
+
+	var y_cap: int = GameState.get_log_yard_capacity()
+	if GameState.log_yard_level >= EconomyDB.LOG_YARD_CAPS.size():
+		yard_upgrade_btn.text = "Tumpukan Jalan MAX (%d)" % y_cap
+		yard_upgrade_btn.disabled = true
+		UiTheme.style_button(yard_upgrade_btn, Color("#94a3b8"))
+	else:
+		var y_next: int = EconomyDB.get_log_yard_capacity(GameState.log_yard_level + 1)
+		var y_cost: int = EconomyDB.get_log_yard_upgrade_cost(GameState.log_yard_level)
+		yard_upgrade_btn.text = "Jalan %d→%d ($%d)" % [y_cap, y_next, y_cost]
+		yard_upgrade_btn.disabled = GameState.cash < y_cost
+		UiTheme.style_button(yard_upgrade_btn, Color("#16a34a"))
 
 
 func _rebuild() -> void:

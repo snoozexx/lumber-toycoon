@@ -19,6 +19,11 @@ var chop_progress: float = 0.0
 var regrow_timer: float = 0.0
 var is_holding: bool = false
 var _current_model: Node3D = null
+var _can_chop_check: Callable = Callable()
+
+
+func set_can_chop_check(cb: Callable) -> void:
+	_can_chop_check = cb
 
 
 func _ready() -> void:
@@ -96,6 +101,10 @@ func chop_by_worker(amount: float) -> bool:
 
 
 func _add_chop(amount: float) -> void:
+	if _can_chop_check.is_valid() and not bool(_can_chop_check.call()):
+		is_holding = false
+		EventBus.toast_requested.emit("Tumpukan kayu di jalan penuh! Tunggu Truk Kayu / upgrade kapasitas.", Color("#fbbf24"))
+		return
 	chop_progress += amount
 	_play_shake_tween()
 	chip_particles.restart()
