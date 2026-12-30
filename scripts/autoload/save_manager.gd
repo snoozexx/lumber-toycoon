@@ -1,8 +1,10 @@
 extends Node
 
-## Versioned JSON persistence (save_version: 2, user://save_data.json -> IndexedDB on Web).
-## Backward-compatible with v1 saves, delegates offline calc to IdleManager, and supports Base64 backup.
+## Local-first persistent save manager tailored for mobile offline play.
+## Uses native SQLite (user://lumber_toycoon.db via godot-sqlite GDExtension) when available
+## on Android/iOS/Desktop, and seamlessly falls back to user://save_data.json until the addon is installed.
 
+const SQLITE_DB_PATH: String = "user://lumber_toycoon.db"
 const SAVE_PATH: String = "user://save_data.json"
 const AUTO_SAVE_INTERVAL: float = 10.0
 
@@ -14,16 +16,59 @@ var pending_offline_summary: Dictionary = {
 }
 var _auto_timer: float = 0.0
 var _save_enabled: bool = false
+var _db: Object = null
+var _use_sqlite: bool = false
 
 
 func _ready() -> void:
+	_init_sqlite_if_available()
 	EventBus.machine_upgraded.connect(func(_id: StringName, _l: int) -> void: _save_if_active())
+	EventBus.machine_worker_upgraded.connect(func(_id: StringName, _l: int) -> void: _save_if_active())
 	EventBus.worker_upgraded.connect(func(_id: StringName, _l: int) -> void: _save_if_active())
 	EventBus.manager_upgraded.connect(func(_id: StringName, _l: int) -> void: _save_if_active())
 	EventBus.achievement_claimed.connect(func(_id: StringName) -> void: _save_if_active())
 	EventBus.order_completed.connect(func(_o: Dictionary, _c: int, _r: int) -> void: _save_if_active())
 	EventBus.zone_unlocked.connect(func(_z: StringName) -> void: _save_if_active())
+	EventBus.log_yard_upgraded.connect(func(_l: int, _c: int) -> void: _save_if_active())
 	EventBus.prestige_completed.connect(func(_n: int) -> void: _save_if_active())
+
+
+func _exit_tree() -> void:
+	if _use_sqlite and _db != null:
+		_db.call("close_db")
+		_db = null
+
+
+func _init_sqlite_if_available() -> void:
+	if not ClassDB.class_exists("SQLite"):
+		_use_sqlite = false
+		return
+	var instance: Variant = ClassDB.instantiate("SQLite")
+	if not (instance is Object):
+		_use_sqlite = false
+		return
+	_db = instance as Object
+	_db.set("path", SQLITE_DB_PATH)
+	var opened: bool = bool(_db.call("open_db"))
+	if not opened:
+		_db = null
+		_use_sqlite = false
+		return
+	var create_sql: String = "CREATE TABLE IF NOT EXISTS game_save (slot INTEGER PRIMARY KEY, save_version INTEGER NOT NULL, payload TEXT NOT NULL, updated_at INTEGER NOT NULL);"
+	_use_sqlite = bool(_db.call("query", create_sql))
+	if not _use_sqlite:
+		_db.call("close_db")
+		_db = null
+
+
+func is_using_sqlite() -> bool:
+	return _use_sqlite
+
+
+func get_storage_backend() -> String:
+	if _use_sqlite:
+		return "SQLite (user://lumber_toycoon.db)"
+	return "Memori Lokal (user://save_data.json — pasang godot-sqlite untuk .db)"
 
 
 func _process(delta: float) -> void:
@@ -48,12 +93,25 @@ func set_auto_save_enabled(enabled: bool) -> void:
 
 
 func has_save() -> bool:
+	if _use_sqlite and _db != null:
+		if bool(_db.call("query", "SELECT slot FROM game_save WHERE slot = 1 LIMIT 1;")):
+			var rows: Variant = _db.get("query_result")
+			if rows is Array and (rows as Array).size() > 0:
+				return true
 	return FileAccess.file_exists(SAVE_PATH)
 
 
 func save_game() -> bool:
 	var data: Dictionary = GameState.to_dict()
 	var json_text: String = JSON.stringify(data)
+
+	if _use_sqlite and _db != null:
+		var now_unix: int = int(Time.get_unix_time_from_system())
+		var upsert_sql: String = "INSERT INTO game_save (slot, save_version, payload, updated_at) VALUES (1, ?, ?, ?) ON CONFLICT(slot) DO UPDATE SET save_version = excluded.save_version, payload = excluded.payload, updated_at = excluded.updated_at;"
+		var ok: bool = bool(_db.call("query_with_bindings", upsert_sql, [GameState.SAVE_VERSION, json_text, now_unix]))
+		if ok:
+			return true
+
 	var file: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if not file:
 		return false
@@ -63,13 +121,30 @@ func save_game() -> bool:
 
 
 func load_game() -> bool:
-	if not has_save():
+	var raw: String = ""
+	if _use_sqlite and _db != null:
+		if bool(_db.call("query", "SELECT payload FROM game_save WHERE slot = 1 LIMIT 1;")):
+			var rows: Variant = _db.get("query_result")
+			if rows is Array and (rows as Array).size() > 0:
+				var first_row: Variant = (rows as Array)[0]
+				if first_row is Dictionary:
+					raw = String((first_row as Dictionary).get("payload", ""))
+
+	# Migrate legacy JSON save into SQLite if SQLite row is not created yet
+	if raw.is_empty() and FileAccess.file_exists(SAVE_PATH):
+		var file: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.READ)
+		if file:
+			raw = file.get_as_text()
+			file.close()
+			if _use_sqlite and not raw.is_empty():
+				var legacy_parsed: Variant = JSON.parse_string(raw)
+				if legacy_parsed is Dictionary:
+					var now_unix: int = int(Time.get_unix_time_from_system())
+					var upsert_sql: String = "INSERT INTO game_save (slot, save_version, payload, updated_at) VALUES (1, ?, ?, ?) ON CONFLICT(slot) DO UPDATE SET save_version = excluded.save_version, payload = excluded.payload, updated_at = excluded.updated_at;"
+					_db.call("query_with_bindings", upsert_sql, [GameState.SAVE_VERSION, raw, now_unix])
+
+	if raw.is_empty():
 		return false
-	var file: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if not file:
-		return false
-	var raw: String = file.get_as_text()
-	file.close()
 
 	var parsed: Variant = JSON.parse_string(raw)
 	if not (parsed is Dictionary):
@@ -80,17 +155,6 @@ func load_game() -> bool:
 	GameState.from_dict(data)
 	pending_offline_summary = IdleManager.calculate_offline_reward(saved_unix)
 	return true
-
-
-func delete_save() -> void:
-	if has_save():
-		DirAccess.remove_absolute(SAVE_PATH)
-	pending_offline_summary = {
-		"cash": 0,
-		"wood_produced": 0,
-		"seconds": 0,
-		"capped_by_warehouse": false
-	}
 
 
 func export_save_code() -> String:

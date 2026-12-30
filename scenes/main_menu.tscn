@@ -26,9 +26,9 @@ corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
 content_margin_left = 18.0
-content_margin_top = 10.0
+content_margin_top = 12.0
 content_margin_right = 18.0
-content_margin_bottom = 10.0
+content_margin_bottom = 12.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_secondary"]
 bg_color = Color(0.22, 0.26, 0.33, 0.95)
@@ -83,24 +83,14 @@ horizontal_alignment = 1
 custom_minimum_size = Vector2(0, 6)
 layout_mode = 2
 
-[node name="ContinueBtn" type="Button" parent="MenuLayer/Center/Card/VBox"]
-visible = false
+[node name="PlayBtn" type="Button" parent="MenuLayer/Center/Card/VBox"]
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 17
 theme_override_styles/normal = SubResource("StyleBoxFlat_primary")
-text = "Lanjutkan Permainan"
-
-[node name="NewGameBtn" type="Button" parent="MenuLayer/Center/Card/VBox"]
-layout_mode = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 15
-theme_override_styles/normal = SubResource("StyleBoxFlat_primary")
-text = "Mulai Baru"
+text = "Main"
 
 [node name="AudioBtn" type="Button" parent="MenuLayer/Center/Card/VBox"]
 layout_mode = 2
@@ -110,9 +100,9 @@ theme_override_font_sizes/font_size = 13
 theme_override_styles/normal = SubResource("StyleBoxFlat_secondary")
 text = "Audio: ON"
 
-[node name="VersionLabel" type="Label" parent="MenuLayer/Center/Card/VBox"]
+[node name="StorageLabel" type="Label" parent="MenuLayer/Center/Card/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.62, 0.68, 0.76, 0.85)
+theme_override_colors/font_color = Color(0.62, 0.68, 0.76, 0.9)
 theme_override_font_sizes/font_size = 11
-text = "v0.6 • Godot 4.8 • GL Compatibility"
+text = "Progress tersimpan otomatis di perangkat"
 horizontal_alignment = 1

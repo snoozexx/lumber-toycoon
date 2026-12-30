@@ -32,13 +32,13 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="Card" type="PanelContainer" parent="Center"]
-custom_minimum_size = Vector2(490, 420)
+custom_minimum_size = Vector2(460, 320)
 layout_mode = 2
 mouse_filter = 0
 
 [node name="VBox" type="VBoxContainer" parent="Center/Card"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 
 [node name="Header" type="HBoxContainer" parent="Center/Card/VBox"]
 layout_mode = 2
@@ -90,55 +90,21 @@ focus_mode = 0
 mouse_default_cursor_shape = 2
 text = "Ulangi Tutorial"
 
-[node name="CloudBox" type="VBoxContainer" parent="Center/Card/VBox"]
+[node name="StorageLabel" type="Label" parent="Center/Card/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 5
-
-[node name="CloudTitle" type="Label" parent="Center/Card/VBox/CloudBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.12, 0.34, 0.25, 1)
-theme_override_font_sizes/font_size = 13
-text = "Cloud Save & Leaderboard (Supabase)"
-
-[node name="NameEdit" type="LineEdit" parent="Center/Card/VBox/CloudBox"]
-layout_mode = 2
-placeholder_text = "Nama pemain untuk leaderboard..."
-max_length = 24
-
-[node name="CloudBtnRow" type="HBoxContainer" parent="Center/Card/VBox/CloudBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="CloudSaveBtn" type="Button" parent="Center/Card/VBox/CloudBox/CloudBtnRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-focus_mode = 0
-mouse_default_cursor_shape = 2
-text = "Simpan Cloud"
-
-[node name="CloudLoadBtn" type="Button" parent="Center/Card/VBox/CloudBox/CloudBtnRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-focus_mode = 0
-mouse_default_cursor_shape = 2
-text = "Muat Cloud"
-
-[node name="LeaderboardBtn" type="Button" parent="Center/Card/VBox/CloudBox/CloudBtnRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-focus_mode = 0
-mouse_default_cursor_shape = 2
-text = "Top 10"
+theme_override_colors/font_color = Color(0.24, 0.34, 0.25, 1)
+theme_override_font_sizes/font_size = 11
+text = "Penyimpanan: Memori Lokal"
 
 [node name="BackupBox" type="VBoxContainer" parent="Center/Card/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 5
+theme_override_constants/separation = 6
 
 [node name="BackupTitle" type="Label" parent="Center/Card/VBox/BackupBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.35, 0.25, 0.16, 1)
 theme_override_font_sizes/font_size = 13
-text = "Backup Kode Save (Base64)"
+text = "Backup Kode Save Lokal (Base64)"
 
 [node name="CodeEdit" type="LineEdit" parent="Center/Card/VBox/BackupBox"]
 layout_mode = 2
@@ -163,26 +129,13 @@ mouse_default_cursor_shape = 2
 text = "Import Save"
 
 [node name="StatusLabel" type="Label" parent="Center/Card/VBox/BackupBox"]
-custom_minimum_size = Vector2(0, 22)
+custom_minimum_size = Vector2(0, 18)
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 12
 text = ""
-autowrap_mode = 3
 
-[node name="FooterRow" type="HBoxContainer" parent="Center/Card/VBox"]
+[node name="MenuBtn" type="Button" parent="Center/Card/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="MenuBtn" type="Button" parent="Center/Card/VBox/FooterRow"]
-layout_mode = 2
-size_flags_horizontal = 3
 focus_mode = 0
 mouse_default_cursor_shape = 2
 text = "Kembali ke Menu"
-
-[node name="ResetSaveBtn" type="Button" parent="Center/Card/VBox/FooterRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-focus_mode = 0
-mouse_default_cursor_shape = 2
-text = "Reset Save"

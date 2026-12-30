@@ -1,13 +1,14 @@
 extends Node3D
 
-## Live 3D Isometric Main Menu with gently drifting camera over SawmillIsland.
+## Live 3D Isometric Main Menu with single Play button.
+## Always resumes directly from local SQLite / device save (no New Game / Continue split).
 
 const GAME_SCENE_PATH: String = "res://scenes/game_world_3d.tscn"
 
 @onready var island: Node3D = $SawmillIsland
-@onready var continue_btn: Button = $MenuLayer/Center/Card/VBox/ContinueBtn
-@onready var new_game_btn: Button = $MenuLayer/Center/Card/VBox/NewGameBtn
+@onready var play_btn: Button = $MenuLayer/Center/Card/VBox/PlayBtn
 @onready var audio_btn: Button = $MenuLayer/Center/Card/VBox/AudioBtn
+@onready var storage_label: Label = $MenuLayer/Center/Card/VBox/StorageLabel
 
 var _cam_rig: Node3D = null
 var _drift_time: float = 0.0
@@ -22,34 +23,28 @@ func _ready() -> void:
 
 	_cam_rig = island.get_node_or_null("IsoCamera") as Node3D
 
-	continue_btn.visible = SaveManager.has_save()
-	continue_btn.pressed.connect(_on_continue)
-	new_game_btn.pressed.connect(_on_new_game)
+	play_btn.pressed.connect(_on_play)
 	audio_btn.pressed.connect(_on_toggle_audio)
 	_refresh_audio_btn()
+	storage_label.text = "SQLite Lokal Aktif" if SaveManager.is_using_sqlite() else "Tersimpan otomatis di perangkat"
 
 
 func _process(delta: float) -> void:
 	if _cam_rig:
 		_drift_time += delta
-		var offset: Vector3 = Vector3(sin(_drift_time * 0.25) * 1.8, 0.0, cos(_drift_time * 0.18) * 1.1)
+		var offset: Vector3 = Vector3(1.5 + sin(_drift_time * 0.22) * 2.2, 0.0, -0.5 + cos(_drift_time * 0.16) * 1.2)
 		_cam_rig.set("_target_pos", offset)
-		_cam_rig.set("_target_zoom", 24.5 + sin(_drift_time * 0.2) * 1.2)
+		_cam_rig.set("_target_zoom", 32.0 + sin(_drift_time * 0.18) * 1.2)
 
 
-func _on_continue() -> void:
+func _on_play() -> void:
 	EventBus.play_sfx.emit(&"click")
-	SaveManager.load_game()
+	if SaveManager.has_save():
+		SaveManager.load_game()
+	else:
+		GameState.reset_state(false)
+		SaveManager.save_game()
 	SaveManager.set_auto_save_enabled(true)
-	get_tree().change_scene_to_file(GAME_SCENE_PATH)
-
-
-func _on_new_game() -> void:
-	EventBus.play_sfx.emit(&"click")
-	SaveManager.delete_save()
-	GameState.reset_state(false)
-	SaveManager.set_auto_save_enabled(true)
-	SaveManager.save_game()
 	get_tree().change_scene_to_file(GAME_SCENE_PATH)
 
 
