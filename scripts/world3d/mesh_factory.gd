@@ -517,23 +517,55 @@ static func build_worker_model(worker_id: StringName) -> Dictionary:
 static func build_log_truck_model(cab_color: Color = Color("#ea580c")) -> Dictionary:
 	var root: Node3D = Node3D.new()
 	# Heavy timber hauler chassis facing +X
-	root.add_child(make_box(Vector3(3.9, 0.28, 1.7), Color("#27272a"), Vector3(0, 0.5, 0), 0.72))
+	root.add_child(make_box(Vector3(4.1, 0.28, 1.7), Color("#27272a"), Vector3(0, 0.5, 0), 0.72))
 	# Rear timber bed + vertical log stakes
-	root.add_child(make_box(Vector3(2.45, 0.16, 1.75), Color("#854d0e"), Vector3(-0.62, 0.72, 0), 0.88))
-	for sx: float in [-1.55, -0.62, 0.3]:
+	root.add_child(make_box(Vector3(2.4, 0.16, 1.75), Color("#854d0e"), Vector3(-0.78, 0.72, 0), 0.88))
+	for sx: float in [-1.72, -0.78, 0.14]:
 		root.add_child(make_box(Vector3(0.11, 0.92, 0.11), Color("#52525b"), Vector3(sx, 1.24, -0.84), 0.5, 0.5))
 		root.add_child(make_box(Vector3(0.11, 0.92, 0.11), Color("#52525b"), Vector3(sx, 1.24, 0.84), 0.5, 0.5))
 	# Cab facing +X
-	root.add_child(make_box(Vector3(1.18, 1.2, 1.66), cab_color, Vector3(1.28, 1.24, 0), 0.42, 0.15))
-	root.add_child(make_box(Vector3(0.52, 0.64, 1.62), cab_color.lightened(0.08), Vector3(1.88, 0.96, 0), 0.42, 0.15))
-	root.add_child(make_box(Vector3(0.08, 0.46, 1.32), Color("#bae6fd"), Vector3(1.9, 1.44, 0), 0.15, 0.2))
-	root.add_child(make_box(Vector3(0.14, 0.22, 1.76), Color("#94a3b8"), Vector3(2.14, 0.5, 0), 0.4, 0.6))
+	root.add_child(make_box(Vector3(1.18, 1.2, 1.66), cab_color, Vector3(1.38, 1.24, 0), 0.42, 0.15))
+	root.add_child(make_box(Vector3(0.52, 0.64, 1.62), cab_color.lightened(0.08), Vector3(1.98, 0.96, 0), 0.42, 0.15))
+	root.add_child(make_box(Vector3(0.08, 0.46, 1.32), Color("#bae6fd"), Vector3(2.0, 1.44, 0), 0.15, 0.2))
+	root.add_child(make_box(Vector3(0.14, 0.22, 1.76), Color("#94a3b8"), Vector3(2.24, 0.5, 0), 0.4, 0.6))
 	# Dynamic log cargo holder positioned on top of rear bed
 	var cargo_holder: Node3D = Node3D.new()
-	cargo_holder.position = Vector3(-0.62, 0.8, 0.0)
+	cargo_holder.position = Vector3(-0.78, 0.8, 0.0)
 	root.add_child(cargo_holder)
-	# 6 wheels
-	for wx: float in [-1.2, -0.2, 1.45]:
+
+	# Articulated hydraulic knuckle-boom Log Crane mounted between cab & rear bed
+	var crane_base: Node3D = Node3D.new()
+	crane_base.position = Vector3(0.52, 0.72, 0.0)
+	root.add_child(crane_base)
+	crane_base.add_child(make_cylinder(0.28, 0.34, 0.68, Color("#facc15"), 10, Vector3(0, 0.34, 0), 0.45, 0.2))
+	crane_base.add_child(make_box(Vector3(0.46, 0.32, 0.46), Color("#1f2937"), Vector3(0, 0.72, 0), 0.55, 0.4))
+
+	var crane_boom1: Node3D = Node3D.new()
+	crane_boom1.position = Vector3(0.0, 0.82, 0.0)
+	crane_base.add_child(crane_boom1)
+	crane_boom1.add_child(make_box(Vector3(1.65, 0.2, 0.2), Color("#eab308"), Vector3(0.82, 0, 0), 0.42, 0.25))
+	crane_boom1.add_child(make_cylinder(0.06, 0.06, 0.9, Color("#cbd5e1"), 8, Vector3(0.42, -0.18, 0), 0.25, 0.75))
+
+	var crane_boom2: Node3D = Node3D.new()
+	crane_boom2.position = Vector3(1.6, 0.0, 0.0)
+	crane_boom1.add_child(crane_boom2)
+	crane_boom2.add_child(make_cylinder(0.14, 0.14, 0.28, Color("#334155"), 8, Vector3.ZERO, 0.5, 0.5))
+	crane_boom2.add_child(make_box(Vector3(1.5, 0.15, 0.15), Color("#f59e0b"), Vector3(0.75, 0, 0), 0.42, 0.25))
+
+	var crane_grapple: Node3D = Node3D.new()
+	crane_grapple.position = Vector3(1.48, 0.0, 0.0)
+	crane_boom2.add_child(crane_grapple)
+	# Vertical hanger cable/link + steel claw jaws
+	crane_grapple.add_child(make_cylinder(0.035, 0.035, 0.48, Color("#334155"), 6, Vector3(0, -0.24, 0), 0.5, 0.6))
+	crane_grapple.add_child(make_box(Vector3(0.16, 0.12, 0.52), Color("#1f2937"), Vector3(0, -0.46, 0), 0.5, 0.6))
+	crane_grapple.add_child(make_box(Vector3(0.14, 0.36, 0.08), Color("#475569"), Vector3(0, -0.64, -0.24), 0.4, 0.7))
+	crane_grapple.add_child(make_box(Vector3(0.14, 0.36, 0.08), Color("#475569"), Vector3(0, -0.64, 0.24), 0.4, 0.7))
+	var crane_log_holder: Node3D = Node3D.new()
+	crane_log_holder.position = Vector3(0, -0.7, 0)
+	crane_grapple.add_child(crane_log_holder)
+
+	# 6 Wheels
+	for wx: float in [-1.32, -0.32, 1.52]:
 		for side: float in [-0.9, 0.9]:
 			var w: MeshInstance3D = make_cylinder(0.36, 0.36, 0.22, Color("#1f242b"), 10, Vector3(wx, 0.36, side), 0.92)
 			w.rotation_degrees = Vector3(90, 0, 0)
@@ -541,7 +573,15 @@ static func build_log_truck_model(cab_color: Color = Color("#ea580c")) -> Dictio
 			var rim: MeshInstance3D = make_cylinder(0.16, 0.16, 0.24, Color("#cbd5e1"), 8, Vector3(wx, 0.36, side), 0.4, 0.5)
 			rim.rotation_degrees = Vector3(90, 0, 0)
 			root.add_child(rim)
-	return {"root": root, "cargo_holder": cargo_holder}
+	return {
+		"root": root,
+		"cargo_holder": cargo_holder,
+		"crane_base": crane_base,
+		"crane_boom1": crane_boom1,
+		"crane_boom2": crane_boom2,
+		"crane_grapple": crane_grapple,
+		"crane_log_holder": crane_log_holder
+	}
 
 
 static func build_station_worker_model(shirt_color: Color, hat_color: Color) -> Dictionary:
